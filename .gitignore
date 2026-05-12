@@ -1,0 +1,24 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+*.pdb
+
+# Local env / secrets (if you add them later)
+.env
+.env.*
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# JetBrains
+.idea/
+
+# Backup / merge
+*.orig
+*~
+*.swp
+*.swo
+
+# Logs
+*.log

@@ -1,0 +1,65 @@
+//! Level grid model: cells, dimensions, spawn metadata.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cell {
+    Empty = 0,
+    Wall = 1,
+    Dot = 2,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StartPos {
+    pub x: i32,
+    pub y: i32,
+}
+
+#[derive(Clone, Debug)]
+pub struct GameMap {
+    pub width: usize,
+    pub height: usize,
+    pub cells: Vec<Cell>,
+    pub name: String,
+    pub material: String,
+    pub monster_count: i32,
+    pub speed_modifier: f64,
+    pub player_start: Option<StartPos>,
+    pub monster_starts: Vec<StartPos>,
+}
+
+impl GameMap {
+    pub fn idx(&self, x: i32, y: i32) -> Option<usize> {
+        if x < 0 || y < 0 {
+            return None;
+        }
+        let x = x as usize;
+        let y = y as usize;
+        if x >= self.width || y >= self.height {
+            return None;
+        }
+        Some(y * self.width + x)
+    }
+
+    pub fn is_wall(&self, x: i32, y: i32) -> bool {
+        self.idx(x, y)
+            .map(|i| self.cells[i] == Cell::Wall)
+            .unwrap_or(true)
+    }
+
+    pub fn has_dot(&self, x: i32, y: i32) -> bool {
+        self.idx(x, y)
+            .map(|i| self.cells[i] == Cell::Dot)
+            .unwrap_or(false)
+    }
+
+    pub fn eat_dot(&mut self, x: i32, y: i32) {
+        if let Some(i) = self.idx(x, y) {
+            if self.cells[i] == Cell::Dot {
+                self.cells[i] = Cell::Empty;
+            }
+        }
+    }
+
+    pub fn count_dots(&self) -> usize {
+        self.cells.iter().filter(|c| **c == Cell::Dot).count()
+    }
+}
