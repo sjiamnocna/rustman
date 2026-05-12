@@ -25,6 +25,8 @@ impl Player {
         }
     }
 
+    /// Remember at most **one** queued direction after [`desired`](Self::desired) (two intents total).
+    /// A new key replaces any older queued plan (same as trimming the tail to length 1 before recording).
     pub fn set_direction(&mut self, d: Direction) {
         if d == self.desired {
             return;
@@ -32,8 +34,8 @@ impl Player {
         self.desired = d;
         if self.queue.last() != Some(&d) {
             self.queue.push(d);
-            if self.queue.len() > 2 {
-                self.queue.drain(0..self.queue.len() - 2);
+            if self.queue.len() > 1 {
+                self.queue.drain(0..self.queue.len() - 1);
             }
         }
     }
