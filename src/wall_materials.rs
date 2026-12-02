@@ -2,7 +2,7 @@
 
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{BevyDefault, Image, ImageSampler};
-use bevy::prelude::{default, Assets, Color, ColorMaterial, Handle};
+use bevy::prelude::{Assets, Color, ColorMaterial, Handle, default};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
 const TEX: usize = 64;
@@ -91,7 +91,11 @@ fn tex_bricks() -> Image {
             let col = lx / bw;
             let bx = lx % bw;
             let by = y % bh;
-            let mut c = if col % 2 == 0 { brick_a } else { brick_b };
+            let mut c = if col.is_multiple_of(2) {
+                brick_a
+            } else {
+                brick_b
+            };
             if bx == 0 || bx == bw - 1 || by == 0 || by == bh - 1 {
                 c = mortar;
             }
@@ -128,27 +132,32 @@ fn tex_purple_dots() -> Image {
     make_image(data)
 }
 
+fn material_image(material_key: &str) -> Image {
+    let key = material_key.trim();
+    if key.eq_ignore_ascii_case("bricks") {
+        return tex_bricks();
+    }
+    if key.eq_ignore_ascii_case("purpledots")
+        || key.eq_ignore_ascii_case("purple_dots")
+        || key.eq_ignore_ascii_case("purple-dots")
+    {
+        return tex_purple_dots();
+    }
+    tex_classic()
+}
+
 /// Builds a textured `ColorMaterial` for walls and matching border bricks for this map style.
+/// Returns `(material, image)` so callers can drop both on board rebuild.
 pub fn wall_material_handle(
     material_key: &str,
     images: &mut Assets<Image>,
     materials: &mut Assets<ColorMaterial>,
-) -> Handle<ColorMaterial> {
-    let key = material_key.trim().to_lowercase();
-    let key = if key.is_empty() {
-        "classic".to_string()
-    } else {
-        key
-    };
-    let img = match key.as_str() {
-        "bricks" => tex_bricks(),
-        "purpledots" | "purple_dots" | "purple-dots" => tex_purple_dots(),
-        _ => tex_classic(),
-    };
-    let h = images.add(img);
-    materials.add(ColorMaterial {
+) -> (Handle<ColorMaterial>, Handle<Image>) {
+    let image = images.add(material_image(material_key));
+    let material = materials.add(ColorMaterial {
         color: Color::WHITE,
-        texture: Some(h),
+        texture: Some(image.clone()),
         ..default()
-    })
+    });
+    (material, image)
 }

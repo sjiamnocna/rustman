@@ -2,7 +2,7 @@
 
 use crate::{
     map::GameMap,
-    movement::{direction_delta, Direction},
+    movement::{Direction, direction_delta},
 };
 
 #[derive(Clone, Debug)]
@@ -11,7 +11,8 @@ pub struct Player {
     pub y: i32,
     pub direction: Direction,
     pub desired: Direction,
-    pub queue: Vec<Direction>,
+    /// At most one pending turn after [`desired`](Self::desired).
+    pub queued: Option<Direction>,
 }
 
 impl Player {
@@ -21,22 +22,19 @@ impl Player {
             y,
             direction: Direction::Right,
             desired: Direction::Right,
-            queue: Vec::new(),
+            queued: None,
         }
     }
 
     /// Remember at most **one** queued direction after [`desired`](Self::desired) (two intents total).
-    /// A new key replaces any older queued plan (same as trimming the tail to length 1 before recording).
+    /// A new key replaces any older queued plan.
     pub fn set_direction(&mut self, d: Direction) {
         if d == self.desired {
             return;
         }
         self.desired = d;
-        if self.queue.last() != Some(&d) {
-            self.queue.push(d);
-            if self.queue.len() > 1 {
-                self.queue.drain(0..self.queue.len() - 1);
-            }
+        if self.queued != Some(d) {
+            self.queued = Some(d);
         }
     }
 
@@ -63,24 +61,20 @@ impl Player {
     }
 
     fn apply_queued_turn(&mut self, m: &GameMap) {
-        let mut i = 0usize;
-        while i < self.queue.len() {
-            let d = self.queue[i];
-            let (dx, dy) = direction_delta(d);
-            if !m.is_wall(self.x + dx, self.y + dy) {
-                self.desired = d;
-                self.direction = d;
-                self.queue.drain(0..=i);
-                return;
-            }
-            i += 1;
+        let Some(d) = self.queued else {
+            return;
+        };
+        let (dx, dy) = direction_delta(d);
+        if !m.is_wall(self.x + dx, self.y + dy) {
+            self.desired = d;
+            self.direction = d;
+            self.queued = None;
         }
     }
 
     fn drop_queued(&mut self, d: Direction) {
-        if self.queue.is_empty() {
-            return;
+        if self.queued == Some(d) {
+            self.queued = None;
         }
-        self.queue.retain(|&q| q != d);
     }
 }

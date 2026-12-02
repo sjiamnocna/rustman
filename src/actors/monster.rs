@@ -2,7 +2,7 @@
 
 use crate::{
     map::GameMap,
-    movement::{direction_delta, Direction, ALL_CARDINALS},
+    movement::{ALL_CARDINALS, Direction, direction_delta},
 };
 
 #[derive(Clone, Debug)]

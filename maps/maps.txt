@@ -1,0 +1,84 @@
+name: JANČA 2026
+material: classic
+speedModifier: 0.85
+-P-----------------M-
+---O--O--O-O-O-O--O--
+---O-O---OO---O--O-O-
+---O-O-O-O-O-OOO-O-O-
+-O-O-O-O-O-O-O---O---
+--O--O-O-O-O-OOO-O-O-
+M--------------------
+---OOO--O--OOO--OO---
+-----O-O-O---O-O-----
+----O--O-O--O--OOO---
+---O---O-O-O---O-O---
+---OOO-----OOO-------
+-M-----------------M-
+---
+name: Dvojitý okruh
+material: bricks
+speedModifier: 1.0
+P-------------------M
+-OOOOOOOOO-OOOOOOOOO-
+-O-----------------O-
+-O-OOOOOOOOOOOOOOO-O-
+-O-O-------------O-O-
+-O-O-OOOOOOOOOOO-O-O-
+-O-O-O---------O---OM
+-O-O-OOOOO-OOOOO-O-O-
+-O-O-------------O-O-
+-O-OOOOOOOOOOOOOOO-O-
+-O-----------------O-
+-OOOOOOOOOOOOOOOOOOO-
+M-------------------M
+---
+name: Uličky
+material: classic
+speedModifier: 1.05
+M---------P----------
+-OOO-OOO-OOO-OOO-OOO-
+-OOO-OOO-OOO-OOO-OOO-
+---------------------
+-OOO-OOO-OOO-OOO-OOO-
+-OOO-OOO-OOO-OOO-OOO-
+--------------------M
+-OOO-OOO-OOO-OOO-OOO-
+-OOO-OOO-OOO-OOO-OOO-
+---------------------
+-OOO-OOO-OOO-OOO-OOO-
+-OOO-OOO-OOO-OOO-OOO-
+M-------------------M
+---
+name: Osmička
+material: purpledots
+speedModifier: 1.1
+M---------P---------M
+-OOOO-OOOO-OOOO-OOOO-
+-O-------O-O-------O-
+-O-------O-O-------O-
+-O-------O-O-------O-
+-O-------O-O-------O-
+---------------------
+-O-------O-O-------O-
+-O-------O-O-------O-
+-O-------O-O-------O-
+-O-------O-O-------O-
+-OOOO-OOOO-OOOO-OOOO-
+-M-----------------M-
+---
+name: Spirála
+material: bricks
+speedModifier: 1.15
+P-------------------M
+-OOOOOOOOO-OOOOOOOOO-
+-O-----------------O-
+-O-OOOOOOOOOOOOOOO-O-
+-O-O-------------O-O-
+-O-O-OOOOOOOOOOO-O-O-
+MO-O-O---------O---O-
+-O-O-OOOOO-OOOOO-O-O-
+-O-O-------------O-O-
+-O-OOOOOOOOOOOOOOO-O-
+-O-----------------O-
+-OOOOOOOOOOOOOOOOOOO-
+M-------------------M

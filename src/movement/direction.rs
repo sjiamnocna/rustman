@@ -7,17 +7,6 @@ pub enum Direction {
     Right = 3,
 }
 
-macro_rules! all_cardinals {
-    () => {
-        [
-            Direction::Up,
-            Direction::Down,
-            Direction::Left,
-            Direction::Right,
-        ]
-    };
-}
-
 /// `(dx, dy)` for grid steps — same as Go `directionDelta`.
 #[inline]
 pub const fn direction_delta(d: Direction) -> (i32, i32) {
@@ -30,4 +19,9 @@ pub const fn direction_delta(d: Direction) -> (i32, i32) {
 }
 
 /// Same order as Go `[]Direction{Up, Down, Left, Right}` in `chooseDirection` fallback.
-pub const ALL_CARDINALS: [Direction; 4] = all_cardinals!();
+pub const ALL_CARDINALS: [Direction; 4] = [
+    Direction::Up,
+    Direction::Down,
+    Direction::Left,
+    Direction::Right,
+];

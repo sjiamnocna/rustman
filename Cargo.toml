@@ -1,8 +1,10 @@
 [package]
 name = "rustman"
 version = "0.1.0"
-edition = "2021"
-description = "Bevy port of Gopucha (Pampuc) — same grid movement logic, maps from text files"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-only"
+description = "Bevy port of Gopucha (Pampuc) — same grid movement logic; maps baked from maps/maps.txt"
 
 # Bevy 0.18 default pulls Wayland + ALSA; this profile matches typical Linux CI / minimal dev roots.
 [dependencies]
@@ -12,13 +14,11 @@ bevy = { version = "0.18", default-features = false, features = [
     "bevy_winit",
     "default_font",
     "multi_threaded",
-    "webgl2",
     "x11",
     "bevy_sprite",
     "bevy_sprite_render",
     "bevy_render",
     "bevy_core_pipeline",
-    "bevy_post_process",
     "bevy_ui",
     "bevy_ui_render",
     "bevy_text",
@@ -27,10 +27,6 @@ bevy = { version = "0.18", default-features = false, features = [
     "bevy_mesh",
     "bevy_shader",
     "bevy_camera",
-    "bevy_gizmos",
-    "bevy_gizmos_render",
-    "png",
-    "hdr",
 ] }
 rand = "0.9"
 thiserror = "2"
@@ -44,3 +40,8 @@ opt-level = 1
 
 [profile.dev.package."*"]
 opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"

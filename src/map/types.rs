@@ -18,6 +18,8 @@ pub struct GameMap {
     pub width: usize,
     pub height: usize,
     pub cells: Vec<Cell>,
+    /// Cached count of [`Cell::Dot`] cells; kept in sync by [`Self::eat_dot`].
+    pub dots_remaining: usize,
     pub name: String,
     pub material: String,
     pub monster_count: i32,
@@ -51,15 +53,20 @@ impl GameMap {
             .unwrap_or(false)
     }
 
-    pub fn eat_dot(&mut self, x: i32, y: i32) {
-        if let Some(i) = self.idx(x, y) {
-            if self.cells[i] == Cell::Dot {
-                self.cells[i] = Cell::Empty;
-            }
+    /// Clears a dot cell. Returns `true` if a dot was present and removed.
+    pub fn eat_dot(&mut self, x: i32, y: i32) -> bool {
+        if let Some(i) = self.idx(x, y)
+            && self.cells[i] == Cell::Dot
+        {
+            self.cells[i] = Cell::Empty;
+            self.dots_remaining = self.dots_remaining.saturating_sub(1);
+            return true;
         }
+        false
     }
 
+    #[inline]
     pub fn count_dots(&self) -> usize {
-        self.cells.iter().filter(|c| **c == Cell::Dot).count()
+        self.dots_remaining
     }
 }

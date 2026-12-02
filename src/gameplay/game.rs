@@ -15,10 +15,11 @@ use crate::{
 
 const DEFAULT_MIN_MONSTER_DISTANCE: i32 = 5;
 
-fn build_distance_map(m: &GameMap, start_x: i32, start_y: i32) -> Vec<Vec<i32>> {
+/// Flat row-major distance field (`-1` = unreachable), same layout as [`GameMap::cells`].
+fn build_distance_map(m: &GameMap, start_x: i32, start_y: i32) -> Vec<i32> {
     let w = m.width;
     let h = m.height;
-    let mut dist: Vec<Vec<i32>> = vec![vec![-1; w]; h];
+    let mut dist = vec![-1; w * h];
 
     if start_x < 0 || start_y < 0 || start_x >= w as i32 || start_y >= h as i32 {
         return dist;
@@ -29,25 +30,25 @@ fn build_distance_map(m: &GameMap, start_x: i32, start_y: i32) -> Vec<Vec<i32>> 
 
     let mut qx = vec![start_x];
     let mut qy = vec![start_y];
-    dist[start_y as usize][start_x as usize] = 0;
+    dist[start_y as usize * w + start_x as usize] = 0;
     let neighbors = [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)];
     let mut qi = 0usize;
     while qi < qx.len() {
         let x = qx[qi];
         let y = qy[qi];
         qi += 1;
+        let d0 = dist[y as usize * w + x as usize];
         for (dx, dy) in neighbors {
             let nx = x + dx;
             let ny = y + dy;
             if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
                 continue;
             }
-            let ux = nx as usize;
-            let uy = ny as usize;
-            if m.is_wall(nx, ny) || dist[uy][ux] != -1 {
+            let i = ny as usize * w + nx as usize;
+            if m.is_wall(nx, ny) || dist[i] != -1 {
                 continue;
             }
-            dist[uy][ux] = dist[y as usize][x as usize] + 1;
+            dist[i] = d0 + 1;
             qx.push(nx);
             qy.push(ny);
         }
@@ -125,7 +126,7 @@ impl Game {
             return;
         }
         self.current_level = level;
-        self.current_map = self.maps[level].clone();
+        self.current_map.clone_from(&self.maps[level]);
         self.current_speed_modifier = self.current_map.speed_modifier;
         self.place_player();
         self.current_map.eat_dot(self.player.x, self.player.y);
@@ -218,33 +219,38 @@ impl Game {
     fn random_walkable_with_min_distance(
         &self,
         exclude: &HashSet<(i32, i32)>,
-        dist_map: &[Vec<i32>],
+        dist_map: &[i32],
         min_dist: i32,
     ) -> Option<StartPos> {
-        let mut positions = Vec::new();
+        let w = self.current_map.width;
+        let mut count = 0usize;
+        let mut chosen = None;
+        let mut rng = rand::rng();
         for y in 0..self.current_map.height as i32 {
             for x in 0..self.current_map.width as i32 {
                 if self.current_map.is_wall(x, y) {
                     continue;
                 }
-                if dist_map[y as usize][x as usize] < min_dist {
+                if dist_map[y as usize * w + x as usize] < min_dist {
                     continue;
                 }
                 if exclude.contains(&(x, y)) {
                     continue;
                 }
-                positions.push(StartPos { x, y });
+                count += 1;
+                // Reservoir sample so we never materialize the candidate list.
+                if rng.random_range(0..count) == 0 {
+                    chosen = Some(StartPos { x, y });
+                }
             }
         }
-        if positions.is_empty() {
-            return None;
-        }
-        let idx = rand::rng().random_range(0..positions.len());
-        Some(positions[idx])
+        chosen
     }
 
     fn random_walkable(&self, exclude: Option<&HashSet<(i32, i32)>>) -> Option<StartPos> {
-        let mut positions = Vec::new();
+        let mut count = 0usize;
+        let mut chosen = None;
+        let mut rng = rand::rng();
         for y in 0..self.current_map.height as i32 {
             for x in 0..self.current_map.width as i32 {
                 if self.current_map.is_wall(x, y) {
@@ -253,14 +259,13 @@ impl Game {
                 if exclude.is_some_and(|ex| ex.contains(&(x, y))) {
                     continue;
                 }
-                positions.push(StartPos { x, y });
+                count += 1;
+                if rng.random_range(0..count) == 0 {
+                    chosen = Some(StartPos { x, y });
+                }
             }
         }
-        if positions.is_empty() {
-            return None;
-        }
-        let idx = rand::rng().random_range(0..positions.len());
-        Some(positions[idx])
+        chosen
     }
 
     /// One simulation tick (same order as Go `Game.Update`).
@@ -273,11 +278,11 @@ impl Game {
         self.bust_paused = false;
 
         if self.pending_respawn {
-            if let Some(until) = self.bust_pause_until {
-                if now < until {
-                    self.bust_paused = true;
-                    return;
-                }
+            if let Some(until) = self.bust_pause_until
+                && now < until
+            {
+                self.bust_paused = true;
+                return;
             }
             self.pending_respawn = false;
             self.place_player();
@@ -290,8 +295,7 @@ impl Game {
 
         self.player.move_on_map(&self.current_map);
 
-        if self.current_map.has_dot(self.player.x, self.player.y) {
-            self.current_map.eat_dot(self.player.x, self.player.y);
+        if self.current_map.eat_dot(self.player.x, self.player.y) {
             let base_score = 10;
             self.score += (base_score as f64 * self.current_speed_modifier).round() as i32;
             self.dot_eaten = true;
@@ -299,11 +303,11 @@ impl Game {
             self.dot_eaten = false;
         }
 
+        let monsters_snapshot = self.monsters.clone();
         for i in 0..self.monsters.len() {
             let m = &self.current_map;
             let px = self.player.x;
             let py = self.player.y;
-            let monsters_snapshot = self.monsters.clone();
             self.monsters[i].move_on_map(i, m, px, py, &monsters_snapshot);
         }
 
@@ -344,7 +348,7 @@ impl Game {
             }
         }
 
-        if self.current_map.count_dots() == 0 {
+        if self.current_map.dots_remaining == 0 {
             self.level_completed = true;
         }
     }

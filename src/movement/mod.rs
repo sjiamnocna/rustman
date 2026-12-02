@@ -2,4 +2,4 @@
 
 mod direction;
 
-pub use direction::{direction_delta, Direction, ALL_CARDINALS};
+pub use direction::{ALL_CARDINALS, Direction, direction_delta};

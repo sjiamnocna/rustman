@@ -16,6 +16,35 @@ pub enum MapLoadError {
     Parse(String),
 }
 
+/// Parse a full map pack from an in-memory string (baked binary pack or file contents).
+pub fn load_maps_from_str(text: &str) -> Result<Vec<GameMap>, MapLoadError> {
+    let mut maps = Vec::new();
+    let mut current_lines: Vec<String> = Vec::new();
+
+    for line in text.lines() {
+        if line == "---" {
+            if !current_lines.is_empty() {
+                let m = parse_map(&current_lines).map_err(MapLoadError::Parse)?;
+                validate_map(&m).map_err(MapLoadError::Parse)?;
+                maps.push(m);
+                current_lines.clear();
+            }
+            continue;
+        }
+        if !line.is_empty() {
+            current_lines.push(line.to_string());
+        }
+    }
+
+    if !current_lines.is_empty() {
+        let m = parse_map(&current_lines).map_err(MapLoadError::Parse)?;
+        validate_map(&m).map_err(MapLoadError::Parse)?;
+        maps.push(m);
+    }
+
+    finish_maps(maps)
+}
+
 pub fn load_maps_from_file(path: impl AsRef<Path>) -> Result<Vec<GameMap>, MapLoadError> {
     let file = fs::File::open(path.as_ref())?;
     let reader = BufReader::new(file);
@@ -44,6 +73,13 @@ pub fn load_maps_from_file(path: impl AsRef<Path>) -> Result<Vec<GameMap>, MapLo
         maps.push(m);
     }
 
+    finish_maps(maps)
+}
+
+fn finish_maps(maps: Vec<GameMap>) -> Result<Vec<GameMap>, MapLoadError> {
+    if maps.is_empty() {
+        return Err(MapLoadError::Parse("no maps in pack".into()));
+    }
     if maps.len() > 1 {
         let (fw, fh) = (maps[0].width, maps[0].height);
         for (i, m) in maps.iter().enumerate().skip(1) {
@@ -59,7 +95,6 @@ pub fn load_maps_from_file(path: impl AsRef<Path>) -> Result<Vec<GameMap>, MapLo
             }
         }
     }
-
     Ok(maps)
 }
 
@@ -100,50 +135,48 @@ fn parse_map(lines: &[String]) -> Result<GameMap, String> {
             continue;
         }
 
-        if trimmed.contains(':') || trimmed.contains('=') {
-            if let Some((key, value)) = parse_map_meta_line(trimmed) {
-                match key.to_lowercase().as_str() {
-                    "name" => {
-                        name = value.to_string();
-                        continue;
-                    }
-                    "material" => {
-                        material = value.to_string();
-                        continue;
-                    }
-                    "playerstart" => {
-                        player_start = Some(parse_start_pair(value)?);
-                        continue;
-                    }
-                    "monsterstart" | "monsterstarts" => {
-                        monster_starts.extend(parse_start_list(value)?);
-                        continue;
-                    }
-                    "monsters" => {
-                        let count: i32 = value
-                            .parse()
-                            .map_err(|_| format!("invalid monsters count: {value:?}"))?;
-                        if count < 0 {
-                            return Err(format!("invalid monsters count: {value:?}"));
-                        }
-                        monster_count = count;
-                        monster_count_set = true;
-                        continue;
-                    }
-                    "speedmodifier" => {
-                        let modf: f64 = value
-                            .parse()
-                            .map_err(|_| format!("invalid speedModifier: {value:?}"))?;
-                        if modf < 0.5 || modf > 2.0 {
-                            return Err(format!(
-                                "invalid speedModifier: {value:?} (must be between 0.5 and 2.0)"
-                            ));
-                        }
-                        speed_modifier = modf;
-                        continue;
-                    }
-                    _ => {}
+        if (trimmed.contains(':') || trimmed.contains('='))
+            && let Some((key, value)) = parse_map_meta_line(trimmed)
+        {
+            if key.eq_ignore_ascii_case("name") {
+                name = value.to_string();
+                continue;
+            }
+            if key.eq_ignore_ascii_case("material") {
+                material = value.to_string();
+                continue;
+            }
+            if key.eq_ignore_ascii_case("playerstart") {
+                player_start = Some(parse_start_pair(value)?);
+                continue;
+            }
+            if key.eq_ignore_ascii_case("monsterstart") || key.eq_ignore_ascii_case("monsterstarts")
+            {
+                monster_starts.extend(parse_start_list(value)?);
+                continue;
+            }
+            if key.eq_ignore_ascii_case("monsters") {
+                let count: i32 = value
+                    .parse()
+                    .map_err(|_| format!("invalid monsters count: {value:?}"))?;
+                if count < 0 {
+                    return Err(format!("invalid monsters count: {value:?}"));
                 }
+                monster_count = count;
+                monster_count_set = true;
+                continue;
+            }
+            if key.eq_ignore_ascii_case("speedmodifier") {
+                let modf: f64 = value
+                    .parse()
+                    .map_err(|_| format!("invalid speedModifier: {value:?}"))?;
+                if modf < 0.5 || modf > 2.0 {
+                    return Err(format!(
+                        "invalid speedModifier: {value:?} (must be between 0.5 and 2.0)"
+                    ));
+                }
+                speed_modifier = modf;
+                continue;
             }
         }
 
@@ -158,21 +191,22 @@ fn parse_map(lines: &[String]) -> Result<GameMap, String> {
     }
 
     let height = grid_lines.len();
-    let width = grid_lines
-        .iter()
-        .map(|l| l.chars().count())
-        .max()
-        .unwrap_or(0);
+    // Map grids are ASCII; byte length matches cell count.
+    let width = grid_lines.iter().map(|l| l.len()).max().unwrap_or(0);
 
     let mut cells = vec![Cell::Empty; width * height];
+    let mut dots_remaining = 0usize;
 
     for (y, line) in grid_lines.iter().enumerate() {
-        for (x, ch) in line.chars().enumerate() {
+        for (x, ch) in line.bytes().enumerate() {
             let i = y * width + x;
             match ch {
-                'O' | 'o' | '0' => cells[i] = Cell::Wall,
-                '-' => cells[i] = Cell::Dot,
-                'P' => {
+                b'O' | b'o' | b'0' => cells[i] = Cell::Wall,
+                b'-' => {
+                    cells[i] = Cell::Dot;
+                    dots_remaining += 1;
+                }
+                b'P' => {
                     if grid_player_start.is_some() {
                         return Err("multiple player starts found".into());
                     }
@@ -182,7 +216,7 @@ fn parse_map(lines: &[String]) -> Result<GameMap, String> {
                     });
                     cells[i] = Cell::Empty;
                 }
-                'M' => {
+                b'M' => {
                     grid_monster_starts.push(StartPos {
                         x: x as i32,
                         y: y as i32,
@@ -206,6 +240,7 @@ fn parse_map(lines: &[String]) -> Result<GameMap, String> {
         width,
         height,
         cells,
+        dots_remaining,
         name,
         material,
         monster_count,
@@ -216,15 +251,14 @@ fn parse_map(lines: &[String]) -> Result<GameMap, String> {
 }
 
 fn parse_start_pair(value: &str) -> Result<StartPos, String> {
-    let parts: Vec<&str> = value.split(',').collect();
-    if parts.len() != 2 {
+    let Some((xs, ys)) = value.split_once(',') else {
         return Err("expected x,y".into());
-    }
-    let x: i32 = parts[0]
+    };
+    let x: i32 = xs
         .trim()
         .parse()
         .map_err(|_| format!("invalid playerStart: {value:?}"))?;
-    let y: i32 = parts[1]
+    let y: i32 = ys
         .trim()
         .parse()
         .map_err(|_| format!("invalid playerStart: {value:?}"))?;
@@ -364,12 +398,13 @@ fn bfs_reachable(m: &GameMap, start_x: i32, start_y: i32) -> Vec<bool> {
         for (dx, dy) in neighbors {
             let nx = x + dx;
             let ny = y + dy;
-            if let Some(i) = m.idx(nx, ny) {
-                if m.cells[i] != Cell::Wall && !seen[i] {
-                    seen[i] = true;
-                    qx.push(nx);
-                    qy.push(ny);
-                }
+            if let Some(i) = m.idx(nx, ny)
+                && m.cells[i] != Cell::Wall
+                && !seen[i]
+            {
+                seen[i] = true;
+                qx.push(nx);
+                qy.push(ny);
             }
         }
     }
@@ -400,5 +435,17 @@ mod tests {
         assert_eq!(maps.len(), 2);
         assert_eq!(maps[0].width, 6);
         assert_eq!(maps[0].height, 4);
+    }
+
+    #[test]
+    fn load_baked_maps_pack() {
+        let maps = crate::map::load_baked_maps().expect("load baked maps pack");
+        assert_eq!(maps.len(), 5);
+        assert_eq!(maps[0].name, "JANČA 2026");
+        let (w, h) = (maps[0].width, maps[0].height);
+        for m in &maps {
+            assert_eq!((m.width, m.height), (w, h));
+            assert!(m.dots_remaining > 0, "{}", m.name);
+        }
     }
 }
