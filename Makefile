@@ -2,7 +2,7 @@
 
 .DEFAULT_GOAL := all
 
-.PHONY: help all build release test test-release check clippy fmt fmt-check qa precommit precommit-install clean run run-release doc watch
+.PHONY: help all build release test test-release check clippy fmt fmt-check qa precommit precommit-install clean run run-release doc watch tag-release
 
 CARGO ?= cargo
 # Extra arguments after `--` for `run` / `run-release`, e.g. `make run ARGS='--map maps/maps.txt'`
@@ -22,6 +22,7 @@ help:
 	@echo "  make qa                 fmt-check + clippy + test"
 	@echo "  make precommit-install  Install git pre-commit hooks"
 	@echo "  make precommit          Run pre-commit on all files"
+	@echo "  make tag-release VER=x  Create and push annotated tag vVER (triggers GitHub binary release)"
 	@echo "  make clean              cargo clean"
 	@echo "  make run                cargo run -- ARGS"
 	@echo "  make run-release        cargo run --release -- ARGS"
@@ -69,6 +70,12 @@ precommit-install:
 precommit:
 	@command -v pre-commit >/dev/null 2>&1 || { echo "Install pre-commit: pipx install pre-commit / apt install pre-commit"; exit 1; }
 	pre-commit run --all-files
+
+# Example: make tag-release VER=0.1.0
+tag-release:
+	@test -n "$(VER)" || { echo "Usage: make tag-release VER=0.1.0"; exit 1; }
+	git tag -a "v$(VER)" -m "Release v$(VER)"
+	git push origin "v$(VER)"
 
 clean:
 	$(CARGO) clean

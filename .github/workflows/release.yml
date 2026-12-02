@@ -1,0 +1,100 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  BIN_NAME: rustman
+
+jobs:
+  build-linux:
+    name: Build Linux x86_64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-linux
+
+      - name: System deps (X11)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libasound2-dev libudev-dev pkg-config
+
+      - name: Test
+        run: cargo test --release
+
+      - name: Build release binary
+        run: cargo build --release --locked
+
+      - name: Package
+        run: |
+          staging="dist"
+          mkdir -p "$staging"
+          asset="${BIN_NAME}-x86_64-unknown-linux-gnu"
+          cp "target/release/${BIN_NAME}" "$staging/${asset}"
+          chmod +x "$staging/${asset}"
+          (
+            cd "$staging"
+            tar -czf "${asset}.tar.gz" "${asset}"
+            sha256sum "${asset}" "${asset}.tar.gz" > SHA256SUMS.txt
+          )
+          echo "ASSET_DIR=$staging" >> "$GITHUB_ENV"
+          echo "ASSET_NAME=${asset}" >> "$GITHUB_ENV"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BIN_NAME }}-linux-x86_64
+          path: |
+            dist/${{ env.ASSET_NAME }}
+            dist/${{ env.ASSET_NAME }}.tar.gz
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  publish-release:
+    name: GitHub Release
+    needs: build-linux
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: rustman-linux-x86_64
+          path: dist
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/rustman-x86_64-unknown-linux-gnu
+            dist/rustman-x86_64-unknown-linux-gnu.tar.gz
+            dist/SHA256SUMS.txt
+          body: |
+            ## Downloads
+
+            | File | Platform |
+            |------|----------|
+            | `rustman-x86_64-unknown-linux-gnu` | Linux x86_64 (X11) |
+            | `rustman-x86_64-unknown-linux-gnu.tar.gz` | same, archived |
+            | `SHA256SUMS.txt` | checksums |
+
+            ```bash
+            chmod +x rustman-x86_64-unknown-linux-gnu
+            ./rustman-x86_64-unknown-linux-gnu
+            ```
+
+            Needs a working X11 display. Maps are baked into the binary.

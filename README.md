@@ -9,7 +9,18 @@ Map packs live in `maps/maps.txt` and are **baked into the binary** by `build.rs
 - **Rust 1.100+** (see `rust-toolchain.toml`; Bevy 0.18 — [setup](https://bevy.org/learn/quick-start/getting-started/setup/)).
 - This crate is built with **Bevy `default-features = false`** and **X11** only (no Wayland or ALSA in the default dependency set), which helps on minimal Linux installs. To use full Bevy defaults (Wayland, audio, etc.), adjust `Cargo.toml` and install the matching system packages.
 
-## Quick start
+## Download
+
+Prebuilt **Linux x86_64** binaries are attached to [GitHub Releases](https://github.com/sjiamnocna/rustman/releases).
+
+```bash
+chmod +x rustman-x86_64-unknown-linux-gnu
+./rustman-x86_64-unknown-linux-gnu
+```
+
+A new release is published automatically when a version tag is pushed (`v0.1.0`, …). You can also run the **Release** workflow manually from the Actions tab (build artifact only, no release unless tagged).
+
+## Quick start (from source)
 
 ```bash
 cd rustman
