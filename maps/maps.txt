@@ -1,5 +1,6 @@
 name: JANČA 2026
 material: classic
+dotToken: tokens/quizdo.svg
 speedModifier: 0.85
 -P-----------------M-
 ---O--O--O-O-O-O--O--
@@ -17,20 +18,21 @@ M--------------------
 ---
 name: Dvojitý okruh
 material: bricks
+dotToken: tokens/star.tok
 speedModifier: 1.0
 P-------------------M
--OOOOOOOOO-OOOOOOOOO-
+---OOOOOO---OOOOOOOO-
+-------------------O-
+-O-OOOOOO-O-OOOOOO-O-
+-O-O----O-O-O----O-O-
+-O-O-OO-O-O-O-OO---OM
+-O-O-O---------O-O-O-
+-O-O-OO-O-O-O-OOO--O-
+-O-O----O-O-O----O-O-
+-O-OOOOOO-O-OOOOOO-O-
 -O-----------------O-
--O-OOOOOOOOOOOOOOO-O-
--O-O-------------O-O-
--O-O-OOOOOOOOOOO-O-O-
--O-O-O---------O---OM
--O-O-OOOOO-OOOOO-O-O-
--O-O-------------O-O-
--O-OOOOOOOOOOOOOOO-O-
--O-----------------O-
--OOOOOOOOOOOOOOOOOOO-
-M-------------------M
+-OOOOOOOOOO---OOOOOO-
+M-----------O-------M
 ---
 name: Uličky
 material: classic
@@ -46,11 +48,12 @@ M---------P----------
 -OOO-OOO-OOO-OOO-OOO-
 ---------------------
 -OOO-OOO-OOO-OOO-OOO-
--OOO-OOO-OOO-OOO-OOO-
-M-------------------M
+-OOO-OOO-OOO---O-OOO-
+M------------O------M
 ---
 name: Osmička
 material: purpledots
+dotToken: tokens/logo.bmp
 speedModifier: 1.1
 M---------P---------M
 -OOOO-OOOO-OOOO-OOOO-
@@ -70,13 +73,13 @@ name: Spirála
 material: bricks
 speedModifier: 1.15
 P-------------------M
--OOOOOOOOO-OOOOOOOOO-
--O-----------------O-
+---OOOOOO---OOOOOOOO-
+-------------------O-
 -O-OOOOOOOOOOOOOOO-O-
 -O-O-------------O-O-
--O-O-OOOOOOOOOOO-O-O-
+-O-O-OOOOOOOOOOO---O-
 MO-O-O---------O---O-
--O-O-OOOOO-OOOOO-O-O-
+-O-O-OOOO---OOOO---O-
 -O-O-------------O-O-
 -O-OOOOOOOOOOOOOOO-O-
 -O-----------------O-

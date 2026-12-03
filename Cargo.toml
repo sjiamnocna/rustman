@@ -3,7 +3,7 @@ name = "rustman"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
-license = "GPL-3.0-only"
+license = "MIT"
 description = "Bevy port of Gopucha (Pampuc) — same grid movement logic; maps baked from maps/maps.txt"
 
 # Bevy 0.18 default pulls Wayland + ALSA; this profile matches typical Linux CI / minimal dev roots.
@@ -30,6 +30,13 @@ bevy = { version = "0.18", default-features = false, features = [
 ] }
 rand = "0.9"
 thiserror = "2"
+
+[build-dependencies]
+# Same map parser/validator as the game — build fails if maps are unplayable.
+thiserror = "2"
+# Decode PNG/BMP/ICO/SVG tokens at bake time into compact RGBA (not linked into the game binary).
+image = { version = "0.25", default-features = false, features = ["png", "bmp", "ico"] }
+resvg = "0.45"
 
 [[bin]]
 name = "rustman"

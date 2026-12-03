@@ -1,5 +1,6 @@
 name: QA
 
+# PRs and pushes to main: format / clippy / tests only (no release binaries).
 on:
   push:
     branches: [main]

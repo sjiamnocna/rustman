@@ -22,7 +22,7 @@ help:
 	@echo "  make qa                 fmt-check + clippy + test"
 	@echo "  make precommit-install  Install git pre-commit hooks"
 	@echo "  make precommit          Run pre-commit on all files"
-	@echo "  make tag-release VER=x  Create and push annotated tag vVER (triggers GitHub binary release)"
+	@echo "  make tag-release VER=x  Create and push annotated tag vVER (Linux/Windows/macOS release assets)"
 	@echo "  make clean              cargo clean"
 	@echo "  make run                cargo run -- ARGS"
 	@echo "  make run-release        cargo run --release -- ARGS"

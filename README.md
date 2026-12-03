@@ -2,7 +2,17 @@
 
 [Bevy](https://bevy.org/) front-end to **Pampuch** grid rules: player queues and turns, monster chase logic, collisions, scoring with `speedModifier`, and multi-level maps. Pure simulation lives in the `rustman` library; the binary wires rendering and input.
 
-Map packs live in `maps/maps.txt` and are **baked into the binary** by `build.rs` at compile time.
+Map packs live in `maps/maps.txt`. On every `cargo build`, **`build.rs` validates each level** (reachable dots, monster spacing, safe exit before first contact, matching sizes, …) and only then **bakes** the pack into the binary. Any unplayable level fails compilation — it never ships in the binary.
+
+### Dot tokens (logos / custom pellets)
+
+| Source | Use |
+|--------|-----|
+| `dotToken: tokens/logo.bmp` | Path **relative to `maps/`** — that level’s `-` cells use this file |
+| `maps/tokens/default.bmp` | App-wide fallback when a level omits `dotToken` |
+| (none / missing default) | Built-in yellow pellet |
+
+Supported files: `.tok` (tiny vector), `.svg`, `.bmp`, `.png`, `.ico`. Baked at compile time to RGBA ≤32×32 with a **transparent margin** around the artwork so logos do not cover the whole cell. See `maps/tokens/README.md`.
 
 ## Requirements
 
@@ -11,14 +21,23 @@ Map packs live in `maps/maps.txt` and are **baked into the binary** by `build.rs
 
 ## Download
 
-Prebuilt **Linux x86_64** binaries are attached to [GitHub Releases](https://github.com/sjiamnocna/rustman/releases).
+Prebuilt binaries are attached to [GitHub Releases](https://github.com/sjiamnocna/rustman/releases):
+
+| Asset | Platform |
+|-------|----------|
+| `rustman-x86_64-unknown-linux-gnu` (+ `.tar.gz`) | **Linux x86_64** (X11) — primary |
+| `rustman-x86_64-pc-windows-msvc.exe` (+ `.zip`) | Windows x86_64 |
+| `rustman-aarch64-apple-darwin` (+ `.tar.gz`) | macOS Apple Silicon |
+| `rustman-x86_64-apple-darwin` (+ `.tar.gz`) | macOS Intel |
+| `SHA256SUMS.txt` | checksums |
 
 ```bash
+# Linux
 chmod +x rustman-x86_64-unknown-linux-gnu
 ./rustman-x86_64-unknown-linux-gnu
 ```
 
-A new release is published automatically when a version tag is pushed (`v0.1.0`, …). You can also run the **Release** workflow manually from the Actions tab (build artifact only, no release unless tagged).
+**CI:** pull requests and `main` run **QA** only (fmt / clippy / tests). Release binaries are built only for commits **on `main`** (after the PR is merged): tag `v*` on `main`, or run **Release** on `main`. If a tag is not on `main` yet, the release workflow succeeds but skips packaging (no failure).
 
 ## Quick start (from source)
 
@@ -59,7 +78,7 @@ make run-release ARGS='--map maps/maps.txt'   # optional override
 
 ## Map format
 
-Maps use a text format with metadata lines (`name:`, `material:`, `playerStart:`, `monsterStarts`, `monsters:`, `speedModifier:`), grid rows with `O`/`o`/`0` walls, `-` dots, `P` player, `M` monsters, and levels separated by a `---` line on its own. The `rustman` `map` module implements loading and validation.
+Maps use a text format with metadata lines (`name:`, `material:`, `dotToken:`, `playerStart:`, `monsterStarts`, `monsters:`, `speedModifier:`), grid rows with `O`/`o`/`0` walls, `-` dots, `P` player, `M` monsters, and levels separated by a `---` line on its own. The `rustman` `map` module implements loading and validation.
 
 ## Crate layout
 
@@ -74,4 +93,4 @@ The binary (`src/main.rs`) only handles Bevy window, fixed timestep (~310 ms p
 
 ## License
 
-**GNU General Public License v3.0 only** — see [`LICENSE`](LICENSE).
+**MIT** — see [`LICENSE`](LICENSE).

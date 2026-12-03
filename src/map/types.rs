@@ -1,5 +1,23 @@
 //! Level grid model: cells, dimensions, spawn metadata.
 
+/// Read-only walkability query over a rectangular grid (BFS / placement).
+pub trait WalkableGrid {
+    fn width(&self) -> usize;
+    fn height(&self) -> usize;
+    fn is_wall(&self, x: i32, y: i32) -> bool;
+
+    fn idx(&self, x: i32, y: i32) -> Option<usize> {
+        if x < 0 || y < 0 {
+            return None;
+        }
+        let (x, y) = (x as usize, y as usize);
+        if x >= self.width() || y >= self.height() {
+            return None;
+        }
+        Some(y * self.width() + x)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cell {
     Empty = 0,
@@ -22,14 +40,34 @@ pub struct GameMap {
     pub dots_remaining: usize,
     pub name: String,
     pub material: String,
+    /// Relative path under `maps/` to a token file (e.g. `tokens/logo.bmp`); empty → `tokens/default.*` or plain pellet.
+    pub dot_token: String,
     pub monster_count: i32,
     pub speed_modifier: f64,
     pub player_start: Option<StartPos>,
     pub monster_starts: Vec<StartPos>,
 }
 
-impl GameMap {
-    pub fn idx(&self, x: i32, y: i32) -> Option<usize> {
+impl WalkableGrid for GameMap {
+    #[inline]
+    fn width(&self) -> usize {
+        self.width
+    }
+
+    #[inline]
+    fn height(&self) -> usize {
+        self.height
+    }
+
+    #[inline]
+    fn is_wall(&self, x: i32, y: i32) -> bool {
+        self.idx(x, y)
+            .map(|i| self.cells[i] == Cell::Wall)
+            .unwrap_or(true)
+    }
+
+    #[inline]
+    fn idx(&self, x: i32, y: i32) -> Option<usize> {
         if x < 0 || y < 0 {
             return None;
         }
@@ -40,11 +78,17 @@ impl GameMap {
         }
         Some(y * self.width + x)
     }
+}
 
+impl GameMap {
+    #[inline]
+    pub fn idx(&self, x: i32, y: i32) -> Option<usize> {
+        WalkableGrid::idx(self, x, y)
+    }
+
+    #[inline]
     pub fn is_wall(&self, x: i32, y: i32) -> bool {
-        self.idx(x, y)
-            .map(|i| self.cells[i] == Cell::Wall)
-            .unwrap_or(true)
+        WalkableGrid::is_wall(self, x, y)
     }
 
     pub fn has_dot(&self, x: i32, y: i32) -> bool {
