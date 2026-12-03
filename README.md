@@ -39,8 +39,8 @@ chmod +x rustman-x86_64-unknown-linux-gnu
 
 **CI:**
 - **QA** — fmt / clippy / tests on Linux
-- **Build** — release binaries for **Linux + Windows + macOS (arm64 & Intel)** on every PR and `main` push (downloadable from the Actions run artifacts)
-- **Release** — on `v*` tags from `main`, the same four binaries are attached to the [GitHub Release](https://github.com/sjiamnocna/rustman/releases)
+- **Build** — Linux + Windows + macOS (arm64 & Intel in one macOS job) on every PR / `main` push; on `main` also refreshes the rolling [`latest`](https://github.com/sjiamnocna/rustman/releases/tag/latest) GitHub Release
+- **Release** — versioned `v*` tags on `main` create a full [GitHub Release](https://github.com/sjiamnocna/rustman/releases) with the same four binaries
 
 
 ## Quick start (from source)

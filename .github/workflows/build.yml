@@ -1,107 +1,220 @@
 name: Build
 
-# Compile release binaries on every PR / main push so Windows/macOS/Linux
-# breakages show up in CI (not only when tagging a GitHub Release).
+# Compile release binaries on every PR / main push.
+# One macOS job builds both arm64 + Intel (free plans often cancel parallel macOS jobs).
+# Pushes to main also refresh the rolling GitHub Release tag `latest`.
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: write
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Linux x86_64
-            os: ubuntu-22.04
-            target: x86_64-unknown-linux-gnu
-            artifact: rustman-x86_64-unknown-linux-gnu
-            bin: rustman
-            archive: tar.gz
-            kind: unix
-          - name: Windows x86_64
-            os: windows-latest
-            target: x86_64-pc-windows-msvc
-            artifact: rustman-x86_64-pc-windows-msvc.exe
-            bin: rustman.exe
-            archive: zip
-            kind: windows
-          - name: macOS Apple Silicon
-            os: macos-14
-            target: aarch64-apple-darwin
-            artifact: rustman-aarch64-apple-darwin
-            bin: rustman
-            archive: tar.gz
-            kind: unix
-          - name: macOS Intel
-            os: macos-14
-            target: x86_64-apple-darwin
-            artifact: rustman-x86_64-apple-darwin
-            bin: rustman
-            archive: tar.gz
-            kind: unix
-
+  build-linux:
+    name: Linux x86_64
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
-
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
+          targets: x86_64-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: ci-build-${{ matrix.os }}-${{ matrix.target }}
-
-      - name: System deps (Linux / X11 + Wayland)
-        if: runner.os == 'Linux'
+          shared-key: ci-linux
+      - name: System deps
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            pkg-config \
-            libx11-dev \
-            libasound2-dev \
-            libudev-dev \
-            libwayland-dev \
-            libxkbcommon-dev
-
-      - name: Test
-        run: cargo test --release --locked --target ${{ matrix.target }}
-
-      - name: Build release binary
-        run: cargo build --release --locked --target ${{ matrix.target }}
-
-      - name: Package (Unix)
-        if: matrix.kind == 'unix'
-        shell: bash
+            pkg-config libx11-dev libasound2-dev libudev-dev \
+            libwayland-dev libxkbcommon-dev
+      - run: cargo test --release --locked --target x86_64-unknown-linux-gnu
+      - run: cargo build --release --locked --target x86_64-unknown-linux-gnu
+      - name: Package
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp "target/${{ matrix.target }}/release/${{ matrix.bin }}" "dist/${{ matrix.artifact }}"
-          chmod +x "dist/${{ matrix.artifact }}"
-          tar -C dist -czf "dist/${{ matrix.artifact }}.tar.gz" "${{ matrix.artifact }}"
+          cp target/x86_64-unknown-linux-gnu/release/rustman dist/rustman-x86_64-unknown-linux-gnu
+          chmod +x dist/rustman-x86_64-unknown-linux-gnu
+          tar -C dist -czf dist/rustman-x86_64-unknown-linux-gnu.tar.gz rustman-x86_64-unknown-linux-gnu
+          (cd dist && sha256sum rustman-x86_64-unknown-linux-gnu rustman-x86_64-unknown-linux-gnu.tar.gz > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustman-x86_64-unknown-linux-gnu
+          path: |
+            dist/rustman-x86_64-unknown-linux-gnu
+            dist/rustman-x86_64-unknown-linux-gnu.tar.gz
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Package (Windows)
-        if: matrix.kind == 'windows'
+  build-windows:
+    name: Windows x86_64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci-windows
+      - run: cargo test --release --locked --target x86_64-pc-windows-msvc
+      - run: cargo build --release --locked --target x86_64-pc-windows-msvc
+      - name: Package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.bin }}" "dist/${{ matrix.artifact }}"
-          Compress-Archive -Path "dist/${{ matrix.artifact }}" -DestinationPath "dist/${{ matrix.artifact }}.zip" -Force
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+          Copy-Item target/x86_64-pc-windows-msvc/release/rustman.exe dist/rustman-x86_64-pc-windows-msvc.exe
+          Compress-Archive -Path dist/rustman-x86_64-pc-windows-msvc.exe -DestinationPath dist/rustman-x86_64-pc-windows-msvc.exe.zip -Force
+          $sums = @(
+            (Get-FileHash dist/rustman-x86_64-pc-windows-msvc.exe -Algorithm SHA256),
+            (Get-FileHash dist/rustman-x86_64-pc-windows-msvc.exe.zip -Algorithm SHA256)
+          )
+          $lines = $sums | ForEach-Object { "$($_.Hash.ToLower())  $($_.Path | Split-Path -Leaf)" }
+          Set-Content -Path dist/SHA256SUMS.txt -Value $lines
+      - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
+          name: rustman-x86_64-pc-windows-msvc.exe
           path: |
-            dist/${{ matrix.artifact }}
-            dist/${{ matrix.artifact }}.${{ matrix.archive }}
+            dist/rustman-x86_64-pc-windows-msvc.exe
+            dist/rustman-x86_64-pc-windows-msvc.exe.zip
+            dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
+
+  # Single runner: parallel macOS jobs often get Cancelled on free GitHub plans.
+  build-macos:
+    name: macOS (Apple Silicon + Intel)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci-macos
+      - name: Test + build Apple Silicon
+        run: |
+          cargo test --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin
+      - name: Test + build Intel (cross)
+        run: |
+          cargo test --release --locked --target x86_64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+      - name: Package both
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp target/aarch64-apple-darwin/release/rustman dist/rustman-aarch64-apple-darwin
+          cp target/x86_64-apple-darwin/release/rustman dist/rustman-x86_64-apple-darwin
+          chmod +x dist/rustman-aarch64-apple-darwin dist/rustman-x86_64-apple-darwin
+          tar -C dist -czf dist/rustman-aarch64-apple-darwin.tar.gz rustman-aarch64-apple-darwin
+          tar -C dist -czf dist/rustman-x86_64-apple-darwin.tar.gz rustman-x86_64-apple-darwin
+          (
+            cd dist
+            shasum -a 256 \
+              rustman-aarch64-apple-darwin rustman-aarch64-apple-darwin.tar.gz \
+              rustman-x86_64-apple-darwin rustman-x86_64-apple-darwin.tar.gz \
+              > SHA256SUMS.txt
+          )
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustman-macos
+          path: |
+            dist/rustman-aarch64-apple-darwin
+            dist/rustman-aarch64-apple-darwin.tar.gz
+            dist/rustman-x86_64-apple-darwin
+            dist/rustman-x86_64-apple-darwin.tar.gz
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  # Rolling downloadable release on every green main push (no tag required).
+  publish-latest:
+    name: Publish latest release
+    needs: [build-linux, build-windows, build-macos]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: rustman-*
+          merge-multiple: false
+
+      - name: Flatten for release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          : > release/SHA256SUMS.txt
+          # Linux
+          cp dist/rustman-x86_64-unknown-linux-gnu/rustman-x86_64-unknown-linux-gnu* release/ || true
+          # Windows
+          cp dist/rustman-x86_64-pc-windows-msvc.exe/rustman-x86_64-pc-windows-msvc.exe* release/ || true
+          # macOS (both arches from one artifact)
+          cp dist/rustman-macos/rustman-*-apple-darwin* release/ || true
+          # Combined checksums
+          for f in \
+            dist/rustman-x86_64-unknown-linux-gnu/SHA256SUMS.txt \
+            dist/rustman-x86_64-pc-windows-msvc.exe/SHA256SUMS.txt \
+            dist/rustman-macos/SHA256SUMS.txt
+          do
+            if [[ -f "$f" ]]; then
+              echo "# $(basename "$(dirname "$f")")" >> release/SHA256SUMS.txt
+              cat "$f" >> release/SHA256SUMS.txt
+              echo >> release/SHA256SUMS.txt
+            fi
+          done
+          # Require the four binaries
+          for need in \
+            rustman-x86_64-unknown-linux-gnu \
+            rustman-x86_64-pc-windows-msvc.exe \
+            rustman-aarch64-apple-darwin \
+            rustman-x86_64-apple-darwin
+          do
+            if [[ ! -f "release/$need" ]]; then
+              echo "::error::missing release/$need"
+              ls -laR dist release || true
+              exit 1
+            fi
+          done
+          ls -la release
+
+      - name: Update GitHub Release (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest build
+          prerelease: true
+          make_latest: true
+          generate_release_notes: false
+          fail_on_unmatched_files: true
+          body: |
+            Continuous build from `main` (`${{ github.sha }}`).
+
+            | File | Platform |
+            |------|----------|
+            | `rustman-x86_64-unknown-linux-gnu` (+ `.tar.gz`) | Linux x86_64 (X11 + Wayland), glibc ≥ 2.35 |
+            | `rustman-x86_64-pc-windows-msvc.exe` (+ `.zip`) | Windows x86_64 |
+            | `rustman-aarch64-apple-darwin` (+ `.tar.gz`) | macOS Apple Silicon |
+            | `rustman-x86_64-apple-darwin` (+ `.tar.gz`) | macOS Intel |
+
+            Versioned releases still use `v*` tags (see the **Release** workflow).
+          files: |
+            release/rustman-x86_64-unknown-linux-gnu
+            release/rustman-x86_64-unknown-linux-gnu.tar.gz
+            release/rustman-x86_64-pc-windows-msvc.exe
+            release/rustman-x86_64-pc-windows-msvc.exe.zip
+            release/rustman-aarch64-apple-darwin
+            release/rustman-aarch64-apple-darwin.tar.gz
+            release/rustman-x86_64-apple-darwin
+            release/rustman-x86_64-apple-darwin.tar.gz
+            release/SHA256SUMS.txt
