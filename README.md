@@ -21,14 +21,23 @@ Supported files: `.tok` (tiny vector), `.svg`, `.bmp`, `.png`, `.ico`. Baked at 
 
 ## Download
 
-Prebuilt **Linux x86_64** binaries are attached to [GitHub Releases](https://github.com/sjiamnocna/rustman/releases).
+Prebuilt binaries are attached to [GitHub Releases](https://github.com/sjiamnocna/rustman/releases):
+
+| Asset | Platform |
+|-------|----------|
+| `rustman-x86_64-unknown-linux-gnu` (+ `.tar.gz`) | **Linux x86_64** (X11) — primary |
+| `rustman-x86_64-pc-windows-msvc.exe` (+ `.zip`) | Windows x86_64 |
+| `rustman-aarch64-apple-darwin` (+ `.tar.gz`) | macOS Apple Silicon |
+| `rustman-x86_64-apple-darwin` (+ `.tar.gz`) | macOS Intel |
+| `SHA256SUMS.txt` | checksums |
 
 ```bash
+# Linux
 chmod +x rustman-x86_64-unknown-linux-gnu
 ./rustman-x86_64-unknown-linux-gnu
 ```
 
-A new release is published automatically when a version tag is pushed (`v0.1.0`, …). You can also run the **Release** workflow manually from the Actions tab (build artifact only, no release unless tagged).
+A new release is published automatically when a version tag is pushed (`v0.1.0`, …). You can also run the **Release** workflow manually from the Actions tab (build artifacts only; GitHub Release assets are created for tags).
 
 ## Quick start (from source)
 
