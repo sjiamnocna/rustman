@@ -12,7 +12,7 @@ Map packs live in `maps/maps.txt`. On every `cargo build`, **`build.rs` validate
 | `maps/tokens/default.bmp` | App-wide fallback when a level omits `dotToken` |
 | (none / missing default) | Built-in yellow pellet |
 
-Supported files: `.tok` (tiny vector), `.bmp`, `.png`, `.ico`. Baked at compile time to RGBA ≤32×32 with a **transparent margin** around the artwork so logos do not cover the whole cell. See `maps/tokens/README.md`.
+Supported files: `.tok` (tiny vector), `.svg`, `.bmp`, `.png`, `.ico`. Baked at compile time to RGBA ≤32×32 with a **transparent margin** around the artwork so logos do not cover the whole cell. See `maps/tokens/README.md`.
 
 ## Requirements
 

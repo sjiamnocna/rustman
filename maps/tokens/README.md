@@ -12,15 +12,17 @@ Path is **relative to `maps/`** (not a type name). Examples:
 
 - `tokens/logo.bmp`
 - `tokens/star.tok`
+- `tokens/quizdo.svg`
 - `branding/level1.png`
 
-App-wide fallback when a level omits `dotToken`: `tokens/default.bmp` (or `.png` / `.tok` / `.ico` — bake looks for `tokens/default.bmp` by default; rename/copy as needed).
+App-wide fallback when a level omits `dotToken`: `tokens/default.bmp` (or `.png` / `.tok` / `.ico` / `.svg` — bake looks for `tokens/default.bmp` by default; rename/copy as needed).
 
 ## Formats
 
 | Extension | Notes |
 |-----------|--------|
 | `.tok` | Tiny vector DSL (`disk` / `rect`) — preferred, very small |
+| `.svg` | Vector; rasterized at bake time with `resvg` (shapes/gradients; system fonts optional) |
 | `.bmp` / `.png` / `.ico` | Bitmaps; alpha is preserved |
 
 At **compile time** each referenced file is:

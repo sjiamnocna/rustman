@@ -1,5 +1,6 @@
 //! Build-script helpers: decode/rasterize tokens and emit baked sources.
 
+mod svg;
 mod tok;
 
 use std::{collections::BTreeSet, fs, path::Path};
@@ -20,6 +21,7 @@ pub fn load_token_rgba(path: &Path) -> Result<(u32, u32, Vec<u8>), String> {
         Some(ext) if ext == "tok" => {
             tok::rasterize_tok(&fs::read_to_string(path).map_err(|e| e.to_string())?)?
         }
+        Some(ext) if ext == "svg" => svg::rasterize_svg(path)?,
         Some(ext) if matches!(ext.as_str(), "bmp" | "png" | "ico") => decode_bitmap(path)?,
         other => {
             return Err(format!(

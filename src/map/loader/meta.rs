@@ -109,9 +109,9 @@ fn normalize_dot_token_path(value: &str) -> Result<String, String> {
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    if !matches!(ext.as_str(), "tok" | "bmp" | "png" | "ico") {
+    if !matches!(ext.as_str(), "tok" | "bmp" | "png" | "ico" | "svg") {
         return Err(format!(
-            "invalid dotToken {value:?} (extension must be .tok, .bmp, .png, or .ico)"
+            "invalid dotToken {value:?} (extension must be .tok, .bmp, .png, .ico, or .svg)"
         ));
     }
     Ok(t)

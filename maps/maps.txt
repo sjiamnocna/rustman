@@ -1,6 +1,6 @@
 name: JANČA 2026
 material: classic
-dotToken: tokens/star.tok
+dotToken: tokens/quizdo.svg
 speedModifier: 0.85
 -P-----------------M-
 ---O--O--O-O-O-O--O--
