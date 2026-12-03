@@ -1,6 +1,7 @@
 name: QA
 
-# PRs and pushes to main: format / clippy / tests only (no release binaries).
+# PRs and pushes to main: format / clippy / tests (Linux).
+# Cross-platform release binaries are built in build.yml (Linux/Windows/macOS).
 on:
   push:
     branches: [main]

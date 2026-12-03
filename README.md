@@ -37,7 +37,11 @@ chmod +x rustman-x86_64-unknown-linux-gnu
 ./rustman-x86_64-unknown-linux-gnu
 ```
 
-**CI:** pull requests and `main` run **QA** only (fmt / clippy / tests). Release tags on `main` build **Linux + Windows + macOS (arm64 & Intel)** artifacts and attach them to the GitHub Release. If a tag is not on `main` yet, packaging is skipped (no failure).
+**CI:**
+- **QA** — fmt / clippy / tests on Linux
+- **Build** — release binaries for **Linux + Windows + macOS (arm64 & Intel)** on every PR and `main` push (downloadable from the Actions run artifacts)
+- **Release** — on `v*` tags from `main`, the same four binaries are attached to the [GitHub Release](https://github.com/sjiamnocna/rustman/releases)
+
 
 ## Quick start (from source)
 
