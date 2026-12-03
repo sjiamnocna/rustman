@@ -136,6 +136,7 @@ fn parse_map(lines: &[String]) -> Result<GameMap, String> {
 
     let mut name = String::new();
     let mut material = String::new();
+    let mut dot_token = String::new();
     let mut monster_count = 1i32;
     let mut monster_count_set = false;
     let mut speed_modifier = 1.0f64;
@@ -160,6 +161,10 @@ fn parse_map(lines: &[String]) -> Result<GameMap, String> {
             }
             if key.eq_ignore_ascii_case("material") {
                 material = value.to_string();
+                continue;
+            }
+            if key.eq_ignore_ascii_case("dottoken") || key.eq_ignore_ascii_case("dot_token") {
+                dot_token = normalize_dot_token_path(value)?;
                 continue;
             }
             if key.eq_ignore_ascii_case("playerstart") {
@@ -259,11 +264,41 @@ fn parse_map(lines: &[String]) -> Result<GameMap, String> {
         dots_remaining,
         name,
         material,
+        dot_token,
         monster_count,
         speed_modifier,
         player_start,
         monster_starts,
     })
+}
+
+/// `dotToken` must be a relative path under `maps/` (e.g. `tokens/logo.bmp`).
+fn normalize_dot_token_path(value: &str) -> Result<String, String> {
+    let t = value.trim().replace('\\', "/");
+    if t.is_empty() {
+        return Err("dotToken path is empty".into());
+    }
+    if t.starts_with('/') || t.starts_with("maps/") {
+        return Err(format!(
+            "invalid dotToken {value:?} (use a path relative to maps/, e.g. tokens/logo.bmp — not absolute / not maps/...)"
+        ));
+    }
+    if t.split('/').any(|p| p.is_empty() || p == "." || p == "..") {
+        return Err(format!(
+            "invalid dotToken {value:?} (no '..' / '.' / empty segments)"
+        ));
+    }
+    let ext = Path::new(&t)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !matches!(ext.as_str(), "tok" | "bmp" | "png" | "ico") {
+        return Err(format!(
+            "invalid dotToken {value:?} (extension must be .tok, .bmp, .png, or .ico)"
+        ));
+    }
+    Ok(t)
 }
 
 fn parse_start_pair(value: &str) -> Result<StartPos, String> {

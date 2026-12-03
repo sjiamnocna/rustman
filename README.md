@@ -4,6 +4,16 @@
 
 Map packs live in `maps/maps.txt`. On every `cargo build`, **`build.rs` validates each level** (reachable dots, monster spacing, safe exit before first contact, matching sizes, …) and only then **bakes** the pack into the binary. Any unplayable level fails compilation — it never ships in the binary.
 
+### Dot tokens (logos / custom pellets)
+
+| Source | Use |
+|--------|-----|
+| `dotToken: tokens/logo.bmp` | Path **relative to `maps/`** — that level’s `-` cells use this file |
+| `maps/tokens/default.bmp` | App-wide fallback when a level omits `dotToken` |
+| (none / missing default) | Built-in yellow pellet |
+
+Supported files: `.tok` (tiny vector), `.bmp`, `.png`, `.ico`. Baked at compile time to RGBA ≤32×32 with a **transparent margin** around the artwork so logos do not cover the whole cell. See `maps/tokens/README.md`.
+
 ## Requirements
 
 - **Rust 1.100+** (see `rust-toolchain.toml`; Bevy 0.18 — [setup](https://bevy.org/learn/quick-start/getting-started/setup/)).
@@ -59,7 +69,7 @@ make run-release ARGS='--map maps/maps.txt'   # optional override
 
 ## Map format
 
-Maps use a text format with metadata lines (`name:`, `material:`, `playerStart:`, `monsterStarts`, `monsters:`, `speedModifier:`), grid rows with `O`/`o`/`0` walls, `-` dots, `P` player, `M` monsters, and levels separated by a `---` line on its own. The `rustman` `map` module implements loading and validation.
+Maps use a text format with metadata lines (`name:`, `material:`, `dotToken:`, `playerStart:`, `monsterStarts`, `monsters:`, `speedModifier:`), grid rows with `O`/`o`/`0` walls, `-` dots, `P` player, `M` monsters, and levels separated by a `---` line on its own. The `rustman` `map` module implements loading and validation.
 
 ## Crate layout
 

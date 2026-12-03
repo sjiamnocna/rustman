@@ -15,6 +15,7 @@ use bevy::ui::widget::Text as UiText;
 use bevy::window::PrimaryWindow;
 use bevy::winit::{UpdateMode, WinitSettings};
 use rustman::{
+    dot_tokens::{resolve_dot_token, solid_pellet_material, token_material},
     gameplay::Game,
     map::{Cell, GameMap, load_baked_maps, load_maps_from_file},
     movement::Direction,
@@ -46,6 +47,11 @@ const PACMAN_ARC_RESOLUTION: u32 = 28;
 const PACMAN_MOUTH_CLOSED_RAD: f32 = 0.11;
 /// Quantize mouth rebuilds so we don't upload a new mesh every frame.
 const PACMAN_MOUTH_QUANT: f32 = 0.04;
+
+/// Default pellet size in authored mesh units (`REF_TILE` space).
+const DOT_PELLET_SIZE: f32 = REF_TILE * 0.2;
+/// Textured / logo tokens are larger so artwork stays readable.
+const DOT_TOKEN_SIZE: f32 = REF_TILE * 0.55;
 
 /// Monster body square (mesh units).
 const MONSTER_BODY_SIZE: f32 = REF_TILE * 0.72;
@@ -728,10 +734,18 @@ fn spawn_board_entities(
         ));
     }
 
-    let dot_mesh: Handle<Mesh> = meshes.add(Rectangle::new(REF_TILE * 0.2, REF_TILE * 0.2));
+    let (dot_size, dot_mat) = if let Some(token) = resolve_dot_token(&game.current_map.dot_token) {
+        let (mat, img) = token_material(token, images, materials);
+        board_assets.materials.push(mat.clone());
+        board_assets.images.push(img);
+        (DOT_TOKEN_SIZE, mat)
+    } else {
+        let mat = solid_pellet_material(materials);
+        board_assets.materials.push(mat.clone());
+        (DOT_PELLET_SIZE, mat)
+    };
+    let dot_mesh: Handle<Mesh> = meshes.add(Rectangle::new(dot_size, dot_size));
     board_assets.meshes.push(dot_mesh.clone());
-    let dot_mat = materials.add(ColorMaterial::from_color(Color::srgb(0.95, 0.95, 0.6)));
-    board_assets.materials.push(dot_mat.clone());
 
     for y in 0..h {
         for x in 0..w {

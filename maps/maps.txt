@@ -1,5 +1,6 @@
 name: JANČA 2026
 material: classic
+dotToken: tokens/star.tok
 speedModifier: 0.85
 -P-----------------M-
 ---O--O--O-O-O-O--O--
@@ -17,15 +18,16 @@ M--------------------
 ---
 name: Dvojitý okruh
 material: bricks
+dotToken: tokens/star.tok
 speedModifier: 1.0
 P-------------------M
--00OOOO-OO-OOOOOOOOO-
--0-----------------O-
--O-OOOOOOOOOOOOOOO---
----O-------------O-O-
--O-O-OOOOOOOOOOO-O-O-
--O-O-O---------O----M
--O-O-OOOOO-OOOOO-O-O-
+---OOOOOO---OOOOOOOO-
+-------------------O-
+-O-OOOOOOOOOOOOOOO-O-
+-O-O-------------O-O-
+-O-O-OOOOOOOOOOO---O-
+-O-O-O---------O---OM
+-O-O-OOOO---OOOO---O-
 -O-O-------------O-O-
 -O-OOOOOOOOOOOOOOO-O-
 -O-----------------O-
@@ -51,6 +53,7 @@ M-------------------M
 ---
 name: Osmička
 material: purpledots
+dotToken: tokens/logo.bmp
 speedModifier: 1.1
 M---------P---------M
 -OOOO-OOOO-OOOO-OOOO-
@@ -70,13 +73,13 @@ name: Spirála
 material: bricks
 speedModifier: 1.15
 P-------------------M
----OOOOOOO-OOOOOOOOO-
+---OOOOOO---OOOOOOOO-
 -------------------O-
 -O-OOOOOOOOOOOOOOO-O-
 -O-O-------------O-O-
--O-O-OOOOOOOOOOO-O-O-
+-O-O-OOOOOOOOOOO---O-
 MO-O-O---------O---O-
--O-O-OOOOO-OOOOO-O-O-
+-O-O-OOOO---OOOO---O-
 -O-O-------------O-O-
 -O-OOOOOOOOOOOOOOO-O-
 -O-----------------O-

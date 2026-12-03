@@ -22,6 +22,8 @@ pub struct GameMap {
     pub dots_remaining: usize,
     pub name: String,
     pub material: String,
+    /// Relative path under `maps/` to a token file (e.g. `tokens/logo.bmp`); empty → `tokens/default.*` or plain pellet.
+    pub dot_token: String,
     pub monster_count: i32,
     pub speed_modifier: f64,
     pub player_start: Option<StartPos>,

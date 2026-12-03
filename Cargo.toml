@@ -34,6 +34,8 @@ thiserror = "2"
 [build-dependencies]
 # Same map parser/validator as the game — build fails if maps are unplayable.
 thiserror = "2"
+# Decode PNG/BMP/ICO tokens at bake time into compact RGBA (not linked into the game binary).
+image = { version = "0.25", default-features = false, features = ["png", "bmp", "ico"] }
 
 [[bin]]
 name = "rustman"
