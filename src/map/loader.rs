@@ -17,32 +17,48 @@ pub enum MapLoadError {
 }
 
 /// Parse a full map pack from an in-memory string (baked binary pack or file contents).
+///
+/// **Every** level is parsed and playability-validated (dots, spawns, safe exit, …)
+/// before the pack is accepted — same path `build.rs` uses before baking.
 pub fn load_maps_from_str(text: &str) -> Result<Vec<GameMap>, MapLoadError> {
-    let mut maps = Vec::new();
-    let mut current_lines: Vec<String> = Vec::new();
-
-    for line in text.lines() {
-        if line == "---" {
-            if !current_lines.is_empty() {
-                let m = parse_map(&current_lines).map_err(MapLoadError::Parse)?;
-                validate_map(&m).map_err(MapLoadError::Parse)?;
-                maps.push(m);
-                current_lines.clear();
-            }
-            continue;
-        }
-        if !line.is_empty() {
-            current_lines.push(line.to_string());
-        }
+    let chunks = split_level_chunks(text);
+    let total = chunks.len();
+    if total == 0 {
+        return Err(MapLoadError::Parse("no maps in pack".into()));
     }
 
-    if !current_lines.is_empty() {
-        let m = parse_map(&current_lines).map_err(MapLoadError::Parse)?;
-        validate_map(&m).map_err(MapLoadError::Parse)?;
+    let mut maps = Vec::with_capacity(total);
+    for (i, lines) in chunks.into_iter().enumerate() {
+        let level_no = i + 1;
+        let m = parse_map(&lines)
+            .map_err(|e| MapLoadError::Parse(format!("level {level_no}/{total}: {e}")))?;
+        validate_map(&m)
+            .map_err(|e| MapLoadError::Parse(format!("level {level_no}/{total}: {e}")))?;
         maps.push(m);
     }
 
     finish_maps(maps)
+}
+
+/// Split a `---` separated pack into non-empty level line buffers.
+fn split_level_chunks(text: &str) -> Vec<Vec<String>> {
+    let mut chunks = Vec::new();
+    let mut current: Vec<String> = Vec::new();
+    for line in text.lines() {
+        if line == "---" {
+            if !current.is_empty() {
+                chunks.push(std::mem::take(&mut current));
+            }
+            continue;
+        }
+        if !line.is_empty() {
+            current.push(line.to_string());
+        }
+    }
+    if !current.is_empty() {
+        chunks.push(current);
+    }
+    chunks
 }
 
 pub fn load_maps_from_file(path: impl AsRef<Path>) -> Result<Vec<GameMap>, MapLoadError> {
@@ -368,26 +384,115 @@ fn validate_map(m: &GameMap) -> Result<(), String> {
         }
     }
 
+    validate_player_can_avoid_monsters(m, start_x, start_y)?;
+
     Ok(())
 }
 
-fn bfs_reachable(m: &GameMap, start_x: i32, start_y: i32) -> Vec<bool> {
-    let mut seen = vec![false; m.width * m.height];
-    if start_x < 0 || start_y < 0 {
-        return seen;
-    }
-    let sx = start_x as usize;
-    let sy = start_y as usize;
-    if sx >= m.width || sy >= m.height {
-        return seen;
-    }
-    if m.is_wall(start_x, start_y) {
-        return seen;
+/// Player must have room to leave the spawn corridor before a monster can force a meeting:
+/// at least one walkable junction (3+ exits) that the player can reach in strictly fewer
+/// steps than any monster, and spawn at least [`MIN_MONSTER_SPAWN_DIST`] away.
+const MIN_MONSTER_SPAWN_DIST: i32 = 3;
+
+fn validate_player_can_avoid_monsters(
+    m: &GameMap,
+    start_x: i32,
+    start_y: i32,
+) -> Result<(), String> {
+    if m.monster_starts.is_empty() {
+        return Ok(());
     }
 
-    let mut qx = vec![start_x];
-    let mut qy = vec![start_y];
-    seen[sy * m.width + sx] = true;
+    let dist_p = bfs_distances(m, &[(start_x, start_y)]);
+    let monster_cells: Vec<(i32, i32)> = m.monster_starts.iter().map(|s| (s.x, s.y)).collect();
+    let dist_m = bfs_distances(m, &monster_cells);
+
+    let mut nearest = i32::MAX;
+    for (mx, my) in &monster_cells {
+        let i = *my as usize * m.width + *mx as usize;
+        let d = dist_p[i];
+        if d < 0 {
+            continue;
+        }
+        nearest = nearest.min(d);
+        if d < MIN_MONSTER_SPAWN_DIST {
+            return Err(format!(
+                "map '{}': monster at ({},{}) is too close to player start (dist {d}, need >= {MIN_MONSTER_SPAWN_DIST})",
+                m.name, mx, my
+            ));
+        }
+    }
+    if nearest == i32::MAX {
+        return Ok(());
+    }
+
+    let mut safe_junction = false;
+    for y in 0..m.height {
+        for x in 0..m.width {
+            let i = y * m.width + x;
+            if m.cells[i] == Cell::Wall {
+                continue;
+            }
+            let dp = dist_p[i];
+            let dm = dist_m[i];
+            if dp < 0 || dm < 0 || dp >= dm {
+                continue;
+            }
+            if walkable_degree(m, x as i32, y as i32) >= 3 {
+                safe_junction = true;
+                break;
+            }
+        }
+        if safe_junction {
+            break;
+        }
+    }
+
+    if !safe_junction {
+        return Err(format!(
+            "map '{}': player has no safe exit before meeting a monster \
+             (need a junction the player can reach strictly sooner than any monster)",
+            m.name
+        ));
+    }
+
+    Ok(())
+}
+
+fn walkable_degree(m: &GameMap, x: i32, y: i32) -> u32 {
+    let mut n = 0u32;
+    for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+        if !m.is_wall(x + dx, y + dy) {
+            n += 1;
+        }
+    }
+    n
+}
+
+fn bfs_reachable(m: &GameMap, start_x: i32, start_y: i32) -> Vec<bool> {
+    bfs_distances(m, &[(start_x, start_y)])
+        .into_iter()
+        .map(|d| d >= 0)
+        .collect()
+}
+
+/// BFS distances from any of `starts`; `-1` = unreachable / wall.
+fn bfs_distances(m: &GameMap, starts: &[(i32, i32)]) -> Vec<i32> {
+    let mut dist = vec![-1i32; m.width * m.height];
+    let mut qx = Vec::new();
+    let mut qy = Vec::new();
+    for &(sx, sy) in starts {
+        if m.is_wall(sx, sy) {
+            continue;
+        }
+        if let Some(i) = m.idx(sx, sy)
+            && dist[i] < 0
+        {
+            dist[i] = 0;
+            qx.push(sx);
+            qy.push(sy);
+        }
+    }
 
     let neighbors = [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)];
     let mut qi = 0usize;
@@ -395,20 +500,21 @@ fn bfs_reachable(m: &GameMap, start_x: i32, start_y: i32) -> Vec<bool> {
         let x = qx[qi];
         let y = qy[qi];
         qi += 1;
+        let d0 = dist[y as usize * m.width + x as usize];
         for (dx, dy) in neighbors {
             let nx = x + dx;
             let ny = y + dy;
             if let Some(i) = m.idx(nx, ny)
                 && m.cells[i] != Cell::Wall
-                && !seen[i]
+                && dist[i] < 0
             {
-                seen[i] = true;
+                dist[i] = d0 + 1;
                 qx.push(nx);
                 qy.push(ny);
             }
         }
     }
-    seen
+    dist
 }
 
 #[cfg(test)]
@@ -446,6 +552,42 @@ mod tests {
         for m in &maps {
             assert_eq!((m.width, m.height), (w, h));
             assert!(m.dots_remaining > 0, "{}", m.name);
+            assert!(
+                !m.monster_starts.is_empty() || m.monster_count == 0,
+                "{}",
+                m.name
+            );
         }
+    }
+
+    #[test]
+    fn rejects_corridor_without_safe_exit() {
+        // Player and monster on opposite ends of a single hallway — no junction
+        // the player can claim before the monster.
+        let s = "\
+name: trap
+P----M
+";
+        let err = load_maps_from_str(s).unwrap_err();
+        let msg = err.to_string();
+        assert!(
+            msg.contains("safe exit") || msg.contains("too close"),
+            "unexpected error: {msg}"
+        );
+    }
+
+    #[test]
+    fn accepts_spawn_with_nearby_junction() {
+        // Player can duck down at a T-junction before the distant monster arrives.
+        let s = "\
+name: ok
+P---------
+-|--------
+-|--------
+-|-------M
+";
+        let maps = load_maps_from_str(s).expect("should accept");
+        assert_eq!(maps.len(), 1);
+        assert_eq!(maps[0].monster_starts.len(), 1);
     }
 }

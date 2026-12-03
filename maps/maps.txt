@@ -19,12 +19,12 @@ name: Dvojitý okruh
 material: bricks
 speedModifier: 1.0
 P-------------------M
--OOOOOOOOO-OOOOOOOOO-
--O-----------------O-
--O-OOOOOOOOOOOOOOO-O-
--O-O-------------O-O-
+-00OOOO-OO-OOOOOOOOO-
+-0-----------------O-
+-O-OOOOOOOOOOOOOOO---
+---O-------------O-O-
 -O-O-OOOOOOOOOOO-O-O-
--O-O-O---------O---OM
+-O-O-O---------O----M
 -O-O-OOOOO-OOOOO-O-O-
 -O-O-------------O-O-
 -O-OOOOOOOOOOOOOOO-O-
@@ -70,8 +70,8 @@ name: Spirála
 material: bricks
 speedModifier: 1.15
 P-------------------M
--OOOOOOOOO-OOOOOOOOO-
--O-----------------O-
+---OOOOOOO-OOOOOOOOO-
+-------------------O-
 -O-OOOOOOOOOOOOOOO-O-
 -O-O-------------O-O-
 -O-O-OOOOOOOOOOO-O-O-

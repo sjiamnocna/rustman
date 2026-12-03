@@ -427,6 +427,20 @@ fn monster_body_rounded_top_mesh() -> Mesh {
     .with_inserted_indices(Indices::U32(tri))
 }
 
+/// Facing for the sprite: along the current slide, else last committed move direction
+/// (not [`Player::desired`], which updates on keypress before the turn is legal).
+fn player_facing(game: &Game, motion: &PlayerMotion) -> Direction {
+    let dx = motion.to.0 - motion.from.0;
+    let dy = motion.to.1 - motion.from.1;
+    match (dx.signum(), dy.signum()) {
+        (1, 0) => Direction::Right,
+        (-1, 0) => Direction::Left,
+        (0, -1) => Direction::Up,
+        (0, 1) => Direction::Down,
+        _ => game.player.direction,
+    }
+}
+
 fn update_pacman_mouth(
     time: Res<Time>,
     game: Res<GameRes>,
@@ -435,14 +449,14 @@ fn update_pacman_mouth(
     mut meshes: ResMut<Assets<Mesh>>,
     mut q: Query<(&Mesh2d, &mut Transform), With<PlayerSprite>>,
 ) {
-    let sliding = motion.from != motion.to;
-    let chomping_dot = sliding
+    // Chew only while sliding into a cell where a dot was just eaten — never on empty tiles.
+    let chomping_dot = motion.from != motion.to
         && motion
             .pending_dot_hide
             .is_some_and(|(x, y)| x == motion.to.0 && y == motion.to.1);
 
-    let chew = (time.elapsed_secs() * PACMAN_CHEW_HZ * TAU).sin();
     let mouth_open = if chomping_dot {
+        let chew = (time.elapsed_secs() * PACMAN_CHEW_HZ * TAU).sin();
         PACMAN_MOUTH_CENTER_RAD + PACMAN_MOUTH_SWING_RAD * chew
     } else {
         PACMAN_MOUTH_CLOSED_RAD
@@ -459,7 +473,7 @@ fn update_pacman_mouth(
         }
         cache.last_quant = Some(quant);
     }
-    tf.rotation = Quat::from_rotation_z(mouth_rotation_z(game.0.player.desired));
+    tf.rotation = Quat::from_rotation_z(mouth_rotation_z(player_facing(&game.0, &motion)));
 }
 
 fn spawn_camera(mut commands: Commands) {

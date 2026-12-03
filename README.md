@@ -2,7 +2,7 @@
 
 [Bevy](https://bevy.org/) front-end to **Pampuch** grid rules: player queues and turns, monster chase logic, collisions, scoring with `speedModifier`, and multi-level maps. Pure simulation lives in the `rustman` library; the binary wires rendering and input.
 
-Map packs live in `maps/maps.txt` and are **baked into the binary** by `build.rs` at compile time.
+Map packs live in `maps/maps.txt`. On every `cargo build`, **`build.rs` validates each level** (reachable dots, monster spacing, safe exit before first contact, matching sizes, …) and only then **bakes** the pack into the binary. Any unplayable level fails compilation — it never ships in the binary.
 
 ## Requirements
 
@@ -74,4 +74,4 @@ The binary (`src/main.rs`) only handles Bevy window, fixed timestep (~310 ms p
 
 ## License
 
-**GNU General Public License v3.0 only** — see [`LICENSE`](LICENSE).
+**MIT** — see [`LICENSE`](LICENSE).
