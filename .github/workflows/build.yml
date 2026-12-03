@@ -135,11 +135,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Rolling downloadable release on every green main push (no tag required).
+  # Only after Linux + Windows + macOS all succeed (no always()/failure() — skip on any fail).
   publish-latest:
     name: Publish latest release
     needs: [build-linux, build-windows, build-macos]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name == 'push'
+      && github.ref == 'refs/heads/main'
+      && needs.build-linux.result == 'success'
+      && needs.build-windows.result == 'success'
+      && needs.build-macos.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Download artifacts
@@ -155,36 +160,33 @@ jobs:
           set -euo pipefail
           mkdir -p release
           : > release/SHA256SUMS.txt
-          # Linux
-          cp dist/rustman-x86_64-unknown-linux-gnu/rustman-x86_64-unknown-linux-gnu* release/ || true
-          # Windows
-          cp dist/rustman-x86_64-pc-windows-msvc.exe/rustman-x86_64-pc-windows-msvc.exe* release/ || true
-          # macOS (both arches from one artifact)
-          cp dist/rustman-macos/rustman-*-apple-darwin* release/ || true
-          # Combined checksums
+          cp dist/rustman-x86_64-unknown-linux-gnu/rustman-x86_64-unknown-linux-gnu \
+             dist/rustman-x86_64-unknown-linux-gnu/rustman-x86_64-unknown-linux-gnu.tar.gz \
+             release/
+          cp dist/rustman-x86_64-pc-windows-msvc.exe/rustman-x86_64-pc-windows-msvc.exe \
+             dist/rustman-x86_64-pc-windows-msvc.exe/rustman-x86_64-pc-windows-msvc.exe.zip \
+             release/
+          cp dist/rustman-macos/rustman-aarch64-apple-darwin \
+             dist/rustman-macos/rustman-aarch64-apple-darwin.tar.gz \
+             dist/rustman-macos/rustman-x86_64-apple-darwin \
+             dist/rustman-macos/rustman-x86_64-apple-darwin.tar.gz \
+             release/
           for f in \
             dist/rustman-x86_64-unknown-linux-gnu/SHA256SUMS.txt \
             dist/rustman-x86_64-pc-windows-msvc.exe/SHA256SUMS.txt \
             dist/rustman-macos/SHA256SUMS.txt
           do
-            if [[ -f "$f" ]]; then
-              echo "# $(basename "$(dirname "$f")")" >> release/SHA256SUMS.txt
-              cat "$f" >> release/SHA256SUMS.txt
-              echo >> release/SHA256SUMS.txt
-            fi
+            echo "# $(basename "$(dirname "$f")")" >> release/SHA256SUMS.txt
+            cat "$f" >> release/SHA256SUMS.txt
+            echo >> release/SHA256SUMS.txt
           done
-          # Require the four binaries
           for need in \
             rustman-x86_64-unknown-linux-gnu \
             rustman-x86_64-pc-windows-msvc.exe \
             rustman-aarch64-apple-darwin \
             rustman-x86_64-apple-darwin
           do
-            if [[ ! -f "release/$need" ]]; then
-              echo "::error::missing release/$need"
-              ls -laR dist release || true
-              exit 1
-            fi
+            test -f "release/$need" || { echo "::error::missing release/$need"; ls -laR dist release; exit 1; }
           done
           ls -la release
 

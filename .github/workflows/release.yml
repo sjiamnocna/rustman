@@ -168,9 +168,9 @@ jobs:
   publish-release:
     name: GitHub Release
     needs: [ensure-main, build-linux, build-windows, build-macos]
+    # Publish only when every platform build succeeded (no always() — skip on fail/cancel).
     if: >-
-      always()
-      && needs.ensure-main.outputs.should_build == 'true'
+      needs.ensure-main.outputs.should_build == 'true'
       && startsWith(github.ref, 'refs/tags/v')
       && needs.build-linux.result == 'success'
       && needs.build-windows.result == 'success'
