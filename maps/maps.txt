@@ -23,16 +23,16 @@ speedModifier: 1.0
 P-------------------M
 ---OOOOOO---OOOOOOOO-
 -------------------O-
--O-OOOOOOOOOOOOOOO-O-
--O-O-------------O-O-
--O-O-OOOOOOOOOOO---O-
--O-O-O---------O---OM
--O-O-OOOO---OOOO---O-
--O-O-------------O-O-
--O-OOOOOOOOOOOOOOO-O-
+-O-OOOOOO-O-OOOOOO-O-
+-O-O----O-O-O----O-O-
+-O-O-OO-O-O-O-OO---OM
+-O-O-O---------O-O-O-
+-O-O-OO-O-O-O-OOO--O-
+-O-O----O-O-O----O-O-
+-O-OOOOOO-O-OOOOOO-O-
 -O-----------------O-
--OOOOOOOOOOOOOOOOOOO-
-M-------------------M
+-OOOOOOOOOO---OOOOOO-
+M-----------O-------M
 ---
 name: Uličky
 material: classic
@@ -48,8 +48,8 @@ M---------P----------
 -OOO-OOO-OOO-OOO-OOO-
 ---------------------
 -OOO-OOO-OOO-OOO-OOO-
--OOO-OOO-OOO-OOO-OOO-
-M-------------------M
+-OOO-OOO-OOO---O-OOO-
+M------------O------M
 ---
 name: Osmička
 material: purpledots

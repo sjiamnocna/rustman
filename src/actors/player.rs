@@ -1,4 +1,4 @@
-//! Pac-style player: latest steer intent + grid steps (`internal/actors/player.go`).
+//! Pac-style player: queued steer intent + grid steps (`internal/actors/player.go`).
 
 use crate::{
     map::GameMap,
@@ -10,7 +10,7 @@ pub struct Player {
     pub x: i32,
     pub y: i32,
     pub direction: Direction,
-    /// Latest steer command; applied on the next cell where that turn is open.
+    /// Pending turn; retried every tick until that neighbor is open (or replaced).
     pub desired: Direction,
 }
 
@@ -24,7 +24,7 @@ impl Player {
         }
     }
 
-    /// Collapse every direction change to this one intent (last key wins).
+    /// Queue a turn intent (last press wins). Survives across frames until applied.
     pub fn set_direction(&mut self, d: Direction) {
         self.desired = d;
     }

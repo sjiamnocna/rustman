@@ -2,6 +2,8 @@
 
 use std::time::{Duration, Instant};
 
+use crate::actors::Monster;
+
 use super::game::Game;
 
 impl Game {
@@ -40,12 +42,11 @@ impl Game {
             self.dot_eaten = false;
         }
 
-        let monsters_snapshot = self.monsters.clone();
+        let px = self.player.x;
+        let py = self.player.y;
         for i in 0..self.monsters.len() {
-            let m = &self.current_map;
-            let px = self.player.x;
-            let py = self.player.y;
-            self.monsters[i].move_on_map(i, m, px, py, &monsters_snapshot);
+            // Live positions: later monsters see earlier ones already stepped / bounced.
+            Monster::move_among(&mut self.monsters, i, &self.current_map, px, py);
         }
 
         if self.resolve_collisions(now, &old_monster_pos, old_player_x, old_player_y) {

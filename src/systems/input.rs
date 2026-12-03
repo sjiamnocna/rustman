@@ -88,6 +88,10 @@ pub fn keyboard_input(
         return;
     }
 
+    // Input is sampled every frame (not only on move ticks). A tap sets a sticky
+    // `desired` turn that `move_on_map` keeps trying until the corridor opens.
+    // Held keys must not overwrite that pending turn (otherwise a quick arrow
+    // while still holding the previous key is lost before the next grid step).
     let mut tap = None;
     if keys.just_pressed(KeyW) || keys.just_pressed(ArrowUp) {
         tap = Some(Direction::Up);
@@ -119,10 +123,12 @@ pub fn keyboard_input(
                 Direction::Right,
             ),
         ];
-        let desired = game.0.player.desired;
-        if !held.iter().any(|&(p, d)| p && d == desired)
-            && let Some(&(_, d)) = held.iter().rev().find(|(p, _)| *p)
-        {
+        let player = &game.0.player;
+        let pending_turn = player.desired != player.direction;
+        let pending_still_held = held.iter().any(|&(p, d)| p && d == player.desired);
+        // Follow holds only when there is no outstanding tap-turn to honor.
+        let allow_hold = !pending_turn || pending_still_held;
+        if allow_hold && let Some(&(_, d)) = held.iter().rev().find(|(p, _)| *p) {
             game.0.player.set_direction(d);
         }
     }
