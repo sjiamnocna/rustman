@@ -37,7 +37,7 @@ chmod +x rustman-x86_64-unknown-linux-gnu
 ./rustman-x86_64-unknown-linux-gnu
 ```
 
-A new release is published automatically when a version tag is pushed (`v0.1.0`, …). You can also run the **Release** workflow manually from the Actions tab (build artifacts only; GitHub Release assets are created for tags).
+**CI:** pull requests and `main` run **QA** only (fmt / clippy / tests). Release binaries are built only for commits **on `main`** (after the PR is merged): tag `v*` on `main`, or run **Release** on `main`. If a tag is not on `main` yet, the release workflow succeeds but skips packaging (no failure).
 
 ## Quick start (from source)
 

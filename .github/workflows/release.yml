@@ -1,5 +1,6 @@
 name: Release
 
+# Binaries only after work lands on main (merged PR). PRs run QA only (see qa.yml).
 on:
   push:
     tags: ["v*"]
@@ -13,9 +14,41 @@ env:
   BIN_NAME: rustman
 
 jobs:
+  ensure-main:
+    name: Gate on main
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build binaries only for commits on main
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          ref="${{ github.ref }}"
+          sha="${{ github.sha }}"
+          build=false
+          if [[ "$ref" == "refs/heads/main" ]]; then
+            build=true
+            echo "workflow_dispatch on main — will build"
+          elif [[ "$ref" == refs/tags/* ]] && git merge-base --is-ancestor "$sha" origin/main; then
+            build=true
+            echo "tag ${{ github.ref_name }} is on main — will build"
+          else
+            echo "Not on main yet — skipping binary build (QA covers PRs; build after merge)."
+          fi
+          echo "should_build=${build}" >> "$GITHUB_OUTPUT"
+
   # Linux is the primary / first-citizen target; Windows and macOS ship alongside it.
   build:
     name: Build ${{ matrix.name }}
+    needs: ensure-main
+    if: needs.ensure-main.outputs.should_build == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
