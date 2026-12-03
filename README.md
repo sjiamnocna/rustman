@@ -25,7 +25,7 @@ Prebuilt binaries are attached to [GitHub Releases](https://github.com/sjiamnocn
 
 | Asset | Platform |
 |-------|----------|
-| `rustman-x86_64-unknown-linux-gnu` (+ `.tar.gz`) | **Linux x86_64** (X11) — primary |
+| `rustman-x86_64-unknown-linux-gnu` (+ `.tar.gz`) | **Linux x86_64** (X11) — primary; needs glibc ≥ 2.35 (Ubuntu 22.04+) |
 | `rustman-x86_64-pc-windows-msvc.exe` (+ `.zip`) | Windows x86_64 |
 | `rustman-aarch64-apple-darwin` (+ `.tar.gz`) | macOS Apple Silicon |
 | `rustman-x86_64-apple-darwin` (+ `.tar.gz`) | macOS Intel |
