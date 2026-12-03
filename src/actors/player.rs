@@ -1,4 +1,4 @@
-//! Pac-style player: queued turns and grid steps (`internal/actors/player.go`).
+//! Pac-style player: latest steer intent + grid steps (`internal/actors/player.go`).
 
 use crate::{
     map::GameMap,
@@ -10,9 +10,8 @@ pub struct Player {
     pub x: i32,
     pub y: i32,
     pub direction: Direction,
+    /// Latest steer command; applied on the next cell where that turn is open.
     pub desired: Direction,
-    /// At most one pending turn after [`desired`](Self::desired).
-    pub queued: Option<Direction>,
 }
 
 impl Player {
@@ -22,33 +21,18 @@ impl Player {
             y,
             direction: Direction::Right,
             desired: Direction::Right,
-            queued: None,
         }
     }
 
-    /// Remember at most **one** queued direction after [`desired`](Self::desired) (two intents total).
-    /// A new key replaces any older queued plan.
+    /// Collapse every direction change to this one intent (last key wins).
     pub fn set_direction(&mut self, d: Direction) {
-        if d == self.desired {
-            return;
-        }
         self.desired = d;
-        if self.queued != Some(d) {
-            self.queued = Some(d);
-        }
     }
 
     pub fn move_on_map(&mut self, m: &GameMap) {
-        if self.desired != self.direction {
-            let (dx, dy) = direction_delta(self.desired);
-            if !m.is_wall(self.x + dx, self.y + dy) {
-                self.direction = self.desired;
-                self.drop_queued(self.direction);
-            } else {
-                self.apply_queued_turn(m);
-            }
-        } else {
-            self.apply_queued_turn(m);
+        let (dx, dy) = direction_delta(self.desired);
+        if !m.is_wall(self.x + dx, self.y + dy) {
+            self.direction = self.desired;
         }
 
         let (dx, dy) = direction_delta(self.direction);
@@ -57,24 +41,6 @@ impl Player {
         if !m.is_wall(new_x, new_y) {
             self.x = new_x;
             self.y = new_y;
-        }
-    }
-
-    fn apply_queued_turn(&mut self, m: &GameMap) {
-        let Some(d) = self.queued else {
-            return;
-        };
-        let (dx, dy) = direction_delta(d);
-        if !m.is_wall(self.x + dx, self.y + dy) {
-            self.desired = d;
-            self.direction = d;
-            self.queued = None;
-        }
-    }
-
-    fn drop_queued(&mut self, d: Direction) {
-        if self.queued == Some(d) {
-            self.queued = None;
         }
     }
 }
