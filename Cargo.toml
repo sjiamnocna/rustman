@@ -6,7 +6,7 @@ rust-version = "1.100"
 license = "MIT"
 description = "Bevy port of Gopucha (Pampuc) — same grid movement logic; maps baked from maps/maps.txt"
 
-# Bevy 0.18 default pulls Wayland + ALSA; this profile matches typical Linux CI / minimal dev roots.
+# Minimal Bevy feature set + both Linux display backends (X11 and Wayland).
 [dependencies]
 bevy = { version = "0.18", default-features = false, features = [
     "default_app",
@@ -15,6 +15,7 @@ bevy = { version = "0.18", default-features = false, features = [
     "default_font",
     "multi_threaded",
     "x11",
+    "wayland",
     "bevy_sprite",
     "bevy_sprite_render",
     "bevy_render",

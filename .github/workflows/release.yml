@@ -44,7 +44,7 @@ jobs:
           fi
           echo "should_build=${build}" >> "$GITHUB_OUTPUT"
 
-  # Linux is the primary / first-citizen target; Windows and macOS ship alongside it.
+  # Linux first; Windows + macOS (Apple Silicon + Intel) ship alongside.
   build:
     name: Build ${{ matrix.name }}
     needs: ensure-main
@@ -54,28 +54,32 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Pin an older Ubuntu so the binary links an older glibc (2.35) and
-          # still runs on 22.04/24.04; ubuntu-latest (26.04) needs GLIBC_2.43.
+          # Older Ubuntu → older glibc (2.35); avoids GLIBC_2.43 from ubuntu-latest.
           - name: Linux x86_64
             os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
             artifact: rustman-x86_64-unknown-linux-gnu
             bin: rustman
             archive: tar.gz
             kind: unix
           - name: Windows x86_64
             os: windows-latest
+            target: x86_64-pc-windows-msvc
             artifact: rustman-x86_64-pc-windows-msvc.exe
             bin: rustman.exe
             archive: zip
             kind: windows
           - name: macOS Apple Silicon
-            os: macos-latest
+            os: macos-14
+            target: aarch64-apple-darwin
             artifact: rustman-aarch64-apple-darwin
             bin: rustman
             archive: tar.gz
             kind: unix
+          # Cross-compile Intel Mac on arm64 runner (macos-13 is retiring).
           - name: macOS Intel
-            os: macos-13
+            os: macos-14
+            target: x86_64-apple-darwin
             artifact: rustman-x86_64-apple-darwin
             bin: rustman
             archive: tar.gz
@@ -86,23 +90,31 @@ jobs:
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
         with:
-          shared-key: release-${{ matrix.os }}
+          shared-key: release-${{ matrix.os }}-${{ matrix.target }}
 
-      - name: System deps (Linux / X11)
+      - name: System deps (Linux / X11 + Wayland)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libx11-dev libasound2-dev libudev-dev pkg-config
+          sudo apt-get install -y \
+            pkg-config \
+            libx11-dev \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev
 
       - name: Test
-        run: cargo test --release --locked
+        run: cargo test --release --locked --target ${{ matrix.target }}
 
       - name: Build release binary
-        run: cargo build --release --locked
+        run: cargo build --release --locked --target ${{ matrix.target }}
 
       - name: Package (Unix)
         if: matrix.kind == 'unix'
@@ -111,7 +123,8 @@ jobs:
           set -euo pipefail
           staging="dist"
           mkdir -p "$staging"
-          cp "target/release/${{ matrix.bin }}" "$staging/${{ matrix.artifact }}"
+          src="target/${{ matrix.target }}/release/${{ matrix.bin }}"
+          cp "$src" "$staging/${{ matrix.artifact }}"
           chmod +x "$staging/${{ matrix.artifact }}"
           (
             cd "$staging"
@@ -128,7 +141,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item "target/release/${{ matrix.bin }}" "dist/${{ matrix.artifact }}"
+          $src = "target/${{ matrix.target }}/release/${{ matrix.bin }}"
+          Copy-Item $src "dist/${{ matrix.artifact }}"
           Compress-Archive -Path "dist/${{ matrix.artifact }}" -DestinationPath "dist/${{ matrix.artifact }}.zip" -Force
           $sums = @(
             (Get-FileHash "dist/${{ matrix.artifact }}" -Algorithm SHA256),
@@ -149,14 +163,20 @@ jobs:
 
   publish-release:
     name: GitHub Release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ensure-main, build]
+    # Publish only when every matrix leg succeeded (Linux + Windows + both macOS).
+    if: >-
+      always()
+      && needs.ensure-main.outputs.should_build == 'true'
+      && startsWith(github.ref, 'refs/tags/v')
+      && needs.build.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
           path: dist
+          pattern: rustman-*
           merge-multiple: false
 
       - name: Flatten artifacts + combined checksums
@@ -165,17 +185,18 @@ jobs:
           set -euo pipefail
           mkdir -p release
           : > release/SHA256SUMS.txt
-          # Prefer Linux first in the combined checksum file.
           order=(
             rustman-x86_64-unknown-linux-gnu
             rustman-x86_64-pc-windows-msvc.exe
             rustman-aarch64-apple-darwin
             rustman-x86_64-apple-darwin
           )
+          echo "Downloaded artifact dirs:"
+          find dist -maxdepth 2 -type d -print || true
           for name in "${order[@]}"; do
             dir="dist/${name}"
             if [[ ! -d "$dir" ]]; then
-              echo "missing artifact dir: $dir" >&2
+              echo "::error::missing artifact dir: $dir (Windows/macOS/Linux must all upload)"
               exit 1
             fi
             cp -a "$dir"/. release/
@@ -193,6 +214,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             release/rustman-x86_64-unknown-linux-gnu
             release/rustman-x86_64-unknown-linux-gnu.tar.gz
@@ -208,7 +230,7 @@ jobs:
 
             | File | Platform |
             |------|----------|
-            | `rustman-x86_64-unknown-linux-gnu` (+ `.tar.gz`) | **Linux x86_64** (X11) — primary; glibc ≥ 2.35 |
+            | `rustman-x86_64-unknown-linux-gnu` (+ `.tar.gz`) | **Linux x86_64** (X11 + Wayland) — primary; glibc ≥ 2.35 |
             | `rustman-x86_64-pc-windows-msvc.exe` (+ `.zip`) | Windows x86_64 |
             | `rustman-aarch64-apple-darwin` (+ `.tar.gz`) | macOS Apple Silicon |
             | `rustman-x86_64-apple-darwin` (+ `.tar.gz`) | macOS Intel |
@@ -219,7 +241,7 @@ jobs:
             chmod +x rustman-x86_64-unknown-linux-gnu
             ./rustman-x86_64-unknown-linux-gnu
             ```
-            Needs a working X11 display and **glibc ≥ 2.35** (Ubuntu 22.04 / Debian 12 or newer).
+            Needs a display (native **X11** or **Wayland**) and **glibc ≥ 2.35** (Ubuntu 22.04 / Debian 12 or newer).
             Maps are baked into the binary. Built on `ubuntu-22.04` so it does not require bleeding-edge glibc.
 
             ### Windows

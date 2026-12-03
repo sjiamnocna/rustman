@@ -17,7 +17,7 @@ Supported files: `.tok` (tiny vector), `.svg`, `.bmp`, `.png`, `.ico`. Baked at 
 ## Requirements
 
 - **Rust 1.100+** (see `rust-toolchain.toml`; Bevy 0.18 — [setup](https://bevy.org/learn/quick-start/getting-started/setup/)).
-- This crate is built with **Bevy `default-features = false`** and **X11** only (no Wayland or ALSA in the default dependency set), which helps on minimal Linux installs. To use full Bevy defaults (Wayland, audio, etc.), adjust `Cargo.toml` and install the matching system packages.
+- Linux windowing: Bevy with **`x11` + `wayland`** (no ALSA audio in the feature set). On Debian/Ubuntu build deps include `libx11-dev`, `libwayland-dev`, `libxkbcommon-dev`, `libudev-dev`, `pkg-config` (see [Bevy Linux deps](https://github.com/bevyengine/bevy/blob/main/docs/linux_dependencies.md)).
 
 ## Download
 
@@ -25,7 +25,7 @@ Prebuilt binaries are attached to [GitHub Releases](https://github.com/sjiamnocn
 
 | Asset | Platform |
 |-------|----------|
-| `rustman-x86_64-unknown-linux-gnu` (+ `.tar.gz`) | **Linux x86_64** (X11) — primary; needs glibc ≥ 2.35 (Ubuntu 22.04+) |
+| `rustman-x86_64-unknown-linux-gnu` (+ `.tar.gz`) | **Linux x86_64** (X11 + Wayland) — primary; needs glibc ≥ 2.35 (Ubuntu 22.04+) |
 | `rustman-x86_64-pc-windows-msvc.exe` (+ `.zip`) | Windows x86_64 |
 | `rustman-aarch64-apple-darwin` (+ `.tar.gz`) | macOS Apple Silicon |
 | `rustman-x86_64-apple-darwin` (+ `.tar.gz`) | macOS Intel |
@@ -37,7 +37,7 @@ chmod +x rustman-x86_64-unknown-linux-gnu
 ./rustman-x86_64-unknown-linux-gnu
 ```
 
-**CI:** pull requests and `main` run **QA** only (fmt / clippy / tests). Release binaries are built only for commits **on `main`** (after the PR is merged): tag `v*` on `main`, or run **Release** on `main`. If a tag is not on `main` yet, the release workflow succeeds but skips packaging (no failure).
+**CI:** pull requests and `main` run **QA** only (fmt / clippy / tests). Release tags on `main` build **Linux + Windows + macOS (arm64 & Intel)** artifacts and attach them to the GitHub Release. If a tag is not on `main` yet, packaging is skipped (no failure).
 
 ## Quick start (from source)
 
