@@ -55,6 +55,8 @@ jobs:
   build-windows:
     name: Windows x86_64
     runs-on: windows-latest
+    # Optional: must not block Linux-first latest release.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -91,6 +93,8 @@ jobs:
   build-macos:
     name: macOS (Apple Silicon + Intel)
     runs-on: macos-14
+    # Optional: must not block Linux-first latest release.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -135,16 +139,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Only after Linux + Windows + macOS all succeed (no always()/failure() — skip on any fail).
+  # Linux is required; Windows/macOS are best-effort extras.
   publish-latest:
     name: Publish latest release
     needs: [build-linux, build-windows, build-macos]
     if: >-
-      github.event_name == 'push'
+      always()
+      && !cancelled()
+      && github.event_name == 'push'
       && github.ref == 'refs/heads/main'
       && needs.build-linux.result == 'success'
-      && needs.build-windows.result == 'success'
-      && needs.build-macos.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Download artifacts
@@ -153,42 +157,87 @@ jobs:
           path: dist
           pattern: rustman-*
           merge-multiple: false
+          # Optional platforms may be missing.
+        continue-on-error: true
 
       - name: Flatten for release
+        id: pack
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p release
           : > release/SHA256SUMS.txt
-          cp dist/rustman-x86_64-unknown-linux-gnu/rustman-x86_64-unknown-linux-gnu \
-             dist/rustman-x86_64-unknown-linux-gnu/rustman-x86_64-unknown-linux-gnu.tar.gz \
-             release/
-          cp dist/rustman-x86_64-pc-windows-msvc.exe/rustman-x86_64-pc-windows-msvc.exe \
-             dist/rustman-x86_64-pc-windows-msvc.exe/rustman-x86_64-pc-windows-msvc.exe.zip \
-             release/
-          cp dist/rustman-macos/rustman-aarch64-apple-darwin \
-             dist/rustman-macos/rustman-aarch64-apple-darwin.tar.gz \
-             dist/rustman-macos/rustman-x86_64-apple-darwin \
-             dist/rustman-macos/rustman-x86_64-apple-darwin.tar.gz \
-             release/
+          : > release/INCLUDED.md
+
+          copy_pair() {
+            local dir="$1"; shift
+            for f in "$@"; do
+              [[ -f "$dir/$f" ]] || return 1
+            done
+            for f in "$@"; do
+              cp "$dir/$f" release/
+            done
+            return 0
+          }
+
+          # Required: Linux
+          if ! copy_pair dist/rustman-x86_64-unknown-linux-gnu \
+              rustman-x86_64-unknown-linux-gnu \
+              rustman-x86_64-unknown-linux-gnu.tar.gz; then
+            echo "::error::Linux artifact missing — cannot publish"
+            ls -laR dist || true
+            exit 1
+          fi
+          echo "| \`rustman-x86_64-unknown-linux-gnu\` (+ \`.tar.gz\`) | **Linux x86_64** (X11 + Wayland), glibc ≥ 2.35 |" >> release/INCLUDED.md
+
+          # Optional: Windows
+          if copy_pair dist/rustman-x86_64-pc-windows-msvc.exe \
+              rustman-x86_64-pc-windows-msvc.exe \
+              rustman-x86_64-pc-windows-msvc.exe.zip; then
+            echo "| \`rustman-x86_64-pc-windows-msvc.exe\` (+ \`.zip\`) | Windows x86_64 |" >> release/INCLUDED.md
+          else
+            echo "Windows build missing — skipping those assets" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          # Optional: macOS
+          if copy_pair dist/rustman-macos \
+              rustman-aarch64-apple-darwin \
+              rustman-aarch64-apple-darwin.tar.gz \
+              rustman-x86_64-apple-darwin \
+              rustman-x86_64-apple-darwin.tar.gz; then
+            echo "| \`rustman-aarch64-apple-darwin\` (+ \`.tar.gz\`) | macOS Apple Silicon |" >> release/INCLUDED.md
+            echo "| \`rustman-x86_64-apple-darwin\` (+ \`.tar.gz\`) | macOS Intel |" >> release/INCLUDED.md
+          else
+            echo "macOS build missing — skipping those assets" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
           for f in \
             dist/rustman-x86_64-unknown-linux-gnu/SHA256SUMS.txt \
             dist/rustman-x86_64-pc-windows-msvc.exe/SHA256SUMS.txt \
             dist/rustman-macos/SHA256SUMS.txt
           do
-            echo "# $(basename "$(dirname "$f")")" >> release/SHA256SUMS.txt
-            cat "$f" >> release/SHA256SUMS.txt
-            echo >> release/SHA256SUMS.txt
+            if [[ -f "$f" ]]; then
+              echo "# $(basename "$(dirname "$f")")" >> release/SHA256SUMS.txt
+              cat "$f" >> release/SHA256SUMS.txt
+              echo >> release/SHA256SUMS.txt
+            fi
           done
-          for need in \
-            rustman-x86_64-unknown-linux-gnu \
-            rustman-x86_64-pc-windows-msvc.exe \
-            rustman-aarch64-apple-darwin \
-            rustman-x86_64-apple-darwin
-          do
-            test -f "release/$need" || { echo "::error::missing release/$need"; ls -laR dist release; exit 1; }
-          done
+
+          {
+            echo "Continuous build from \`main\` (\`${{ github.sha }}\`)."
+            echo
+            echo "| File | Platform |"
+            echo "|------|----------|"
+            cat release/INCLUDED.md
+            echo
+            echo "Linux is required; Windows/macOS are included when their CI jobs succeed."
+            echo "Versioned releases use \`v*\` tags (see the **Release** workflow)."
+          } > release/BODY.md
+
           ls -la release
+          echo "body<<EOF" >> "$GITHUB_OUTPUT"
+          cat release/BODY.md >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
 
       - name: Update GitHub Release (latest)
         uses: softprops/action-gh-release@v2
@@ -198,25 +247,8 @@ jobs:
           prerelease: true
           make_latest: true
           generate_release_notes: false
-          fail_on_unmatched_files: true
-          body: |
-            Continuous build from `main` (`${{ github.sha }}`).
-
-            | File | Platform |
-            |------|----------|
-            | `rustman-x86_64-unknown-linux-gnu` (+ `.tar.gz`) | Linux x86_64 (X11 + Wayland), glibc ≥ 2.35 |
-            | `rustman-x86_64-pc-windows-msvc.exe` (+ `.zip`) | Windows x86_64 |
-            | `rustman-aarch64-apple-darwin` (+ `.tar.gz`) | macOS Apple Silicon |
-            | `rustman-x86_64-apple-darwin` (+ `.tar.gz`) | macOS Intel |
-
-            Versioned releases still use `v*` tags (see the **Release** workflow).
+          fail_on_unmatched_files: false
+          body: ${{ steps.pack.outputs.body }}
           files: |
-            release/rustman-x86_64-unknown-linux-gnu
-            release/rustman-x86_64-unknown-linux-gnu.tar.gz
-            release/rustman-x86_64-pc-windows-msvc.exe
-            release/rustman-x86_64-pc-windows-msvc.exe.zip
-            release/rustman-aarch64-apple-darwin
-            release/rustman-aarch64-apple-darwin.tar.gz
-            release/rustman-x86_64-apple-darwin
-            release/rustman-x86_64-apple-darwin.tar.gz
+            release/rustman-*
             release/SHA256SUMS.txt
