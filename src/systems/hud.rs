@@ -24,7 +24,7 @@ pub fn spawn_status_hud(mut commands: Commands) {
             BackgroundColor(Color::srgba(0.05, 0.06, 0.12, 0.92)),
             UiText::new(""),
             TextFont {
-                font_size: 17.0,
+                font_size: FontSize::Px(17.0),
                 ..default()
             },
             TextColor(Color::srgb(0.94, 0.94, 0.98)),

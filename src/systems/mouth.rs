@@ -75,7 +75,7 @@ pub fn update_pacman_mouth(
 
     let quant = (mouth_open / PACMAN_MOUTH_QUANT).round() as i32;
     if cache.last_quant != Some(quant) {
-        if let Some(m) = meshes.get_mut(&mesh2d.0) {
+        if let Some(mut m) = meshes.get_mut(&mesh2d.0) {
             *m = pacman_mesh(mouth_open);
         }
         cache.last_quant = Some(quant);

@@ -3,10 +3,10 @@
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use bevy::asset::RenderAssetUsages;
-use bevy::math::primitives::CircularSector;
 use bevy::mesh::{Indices, Mesh, Meshable};
 use bevy::prelude::*;
 use bevy::render::render_resource::PrimitiveTopology;
+use bevy::shape::CircularSector;
 use rustman::movement::Direction;
 
 use crate::constants::{

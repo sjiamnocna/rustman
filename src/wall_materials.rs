@@ -1,7 +1,7 @@
 //! Procedural wall `Image` + `ColorMaterial` from map `material` metadata (`classic`, `bricks`, `purpledots`).
 
 use bevy::asset::RenderAssetUsages;
-use bevy::image::{BevyDefault, Image, ImageSampler};
+use bevy::image::{Image, ImageSampler};
 use bevy::prelude::{Assets, Color, ColorMaterial, Handle, default};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
@@ -34,7 +34,7 @@ fn make_image(buf: Vec<u8>) -> Image {
         },
         TextureDimension::D2,
         buf,
-        TextureFormat::bevy_default(),
+        TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::default(),
     );
     img.sampler = ImageSampler::nearest();

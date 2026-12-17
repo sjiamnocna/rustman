@@ -38,7 +38,7 @@ fn text_node(commands: &mut ChildSpawnerCommands, content: String, size: f32, co
         ScoreboardUi,
         UiText::new(content),
         TextFont {
-            font_size: size,
+            font_size: FontSize::Px(size),
             ..default()
         },
         TextColor(color),

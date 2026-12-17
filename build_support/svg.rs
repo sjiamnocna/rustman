@@ -13,7 +13,7 @@ pub fn rasterize_svg(path: &Path) -> Result<(u32, u32, Vec<u8>), String> {
         ..usvg::Options::default()
     };
 
-    let tree = usvg::Tree::from_data(&data, &opt)
+    let tree = usvg::Tree::from_data(&data, &opt, &usvg::Resolvers::default())
         .map_err(|e| format!("{}: SVG parse failed: {e}", path.display()))?;
 
     let tw = tree.size().width();

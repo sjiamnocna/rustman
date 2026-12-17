@@ -7,7 +7,7 @@ mod baked {
 use baked::{BakedDotToken, baked_dot_token};
 
 use bevy::asset::RenderAssetUsages;
-use bevy::image::{BevyDefault, Image, ImageSampler};
+use bevy::image::{Image, ImageSampler};
 use bevy::prelude::{Assets, Color, ColorMaterial, Handle, default};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
@@ -31,7 +31,7 @@ pub fn token_to_image(token: &BakedDotToken) -> Image {
         },
         TextureDimension::D2,
         token.rgba.to_vec(),
-        TextureFormat::bevy_default(),
+        TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::default(),
     );
     img.sampler = ImageSampler::nearest();
