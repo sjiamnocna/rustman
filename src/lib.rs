@@ -7,6 +7,7 @@ pub mod dot_tokens;
 pub mod gameplay;
 pub mod map;
 pub mod movement;
+pub mod scoreboard;
 pub mod wall_materials;
 
 pub use gameplay::Game;

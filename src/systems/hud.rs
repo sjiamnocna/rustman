@@ -43,7 +43,7 @@ pub fn format_status_hud(game: &Game, restart_prompt: bool) -> String {
             return "Game over. Start a new session? F2 or Y — Esc or N to cancel.".to_string();
         }
         return format!(
-            "{}  |  {}  |  Level {}/{}  |  Score {}  |  Dots {}  |  RESTART? F2 or Y — Esc or N to cancel",
+            "{}  |  {}  |  Level {}/{}  |  Score {}  |  Dots {}  |  RESTART? F2 again — restart, ESC — continue",
             hearts,
             game.current_map.name,
             game.current_level + 1,
@@ -53,11 +53,12 @@ pub fn format_status_hud(game: &Game, restart_prompt: bool) -> String {
         );
     }
     if game.won {
-        return "You won — all levels cleared.  Press Enter or an arrow key to play again."
+        return "You won — all levels cleared.  Press Enter, F2 or an arrow key to play again."
             .to_string();
     }
     if game.game_over {
-        return "Game over.  Press Enter or an arrow key to play again.".to_string();
+        return "Game over — enter your name in the panel.  F2 starts a new game immediately."
+            .to_string();
     }
     format!(
         "{}  |  {}  |  Level {}/{}  |  Score {}  |  Dots {}  |  WASD / arrows  |  Q quit  |  F2 restart (confirm)",

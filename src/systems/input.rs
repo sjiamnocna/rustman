@@ -1,14 +1,72 @@
 use bevy::input::ButtonState;
 use bevy::input::keyboard::KeyboardInput;
 use bevy::prelude::*;
+use rustman::gameplay::Game;
 use rustman::movement::Direction;
+use rustman::scoreboard::{
+    MAX_NAME_LEN, last_name_path, load_scores, record_score, sanitize_name, save_last_name,
+    save_scores, scores_path,
+};
 
 use crate::board::rebuild_board;
 use crate::components::BoardEntity;
 use crate::resources::{
     BoardAssets, BoardLayout, GameRes, LevelPauseTicks, PacmanMouthCache, PlayerMotion,
-    RestartConfirmPending,
+    RestartConfirmPending, ScoreboardFlow, ScoreboardPhase,
 };
+
+#[allow(clippy::too_many_arguments)]
+fn restart_session(
+    game: &mut GameRes,
+    pause: &mut LevelPauseTicks,
+    restart_prompt: &mut RestartConfirmPending,
+    flow: &mut ScoreboardFlow,
+    commands: &mut Commands,
+    meshes: &mut ResMut<Assets<Mesh>>,
+    materials: &mut ResMut<Assets<ColorMaterial>>,
+    images: &mut ResMut<Assets<Image>>,
+    board_assets: &mut BoardAssets,
+    layout: &BoardLayout,
+    motion: &mut PlayerMotion,
+    mouth_cache: &mut PacmanMouthCache,
+    q_board: &Query<Entity, With<BoardEntity>>,
+) {
+    restart_prompt.0 = false;
+    flow.phase = ScoreboardPhase::Hidden;
+    flow.name_buf.clear();
+    game.0.reset_session();
+    pause.0 = 0;
+    rebuild_board(
+        commands,
+        meshes,
+        materials,
+        images,
+        board_assets,
+        &game.0,
+        layout.tile,
+        q_board,
+        motion,
+        mouth_cache,
+    );
+}
+
+/// Confirm the entered name: update the CSV high score, remember the name for
+/// next time on this device, then show the scoreboard.
+fn confirm_name(game: &Game, flow: &mut ScoreboardFlow) {
+    let sanitized = sanitize_name(&flow.name_buf);
+    let name = if sanitized.is_empty() {
+        "PLAYER".to_string()
+    } else {
+        sanitized
+    };
+    let mut entries = load_scores(&scores_path());
+    record_score(&mut entries, &name, game.score);
+    let _ = save_scores(&scores_path(), &entries);
+    let _ = save_last_name(&last_name_path(), &name);
+    flow.entries = entries;
+    flow.name_buf = name;
+    flow.phase = ScoreboardPhase::Scores;
+}
 
 pub fn keyboard_input(
     keys: Res<ButtonInput<KeyCode>>,
@@ -16,6 +74,7 @@ pub fn keyboard_input(
     mut game: ResMut<GameRes>,
     mut pause: ResMut<LevelPauseTicks>,
     mut restart_prompt: ResMut<RestartConfirmPending>,
+    mut flow: ResMut<ScoreboardFlow>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<ColorMaterial>>,
@@ -31,56 +90,132 @@ pub fn keyboard_input(
     // Collect this frame's key presses once. Reading raw events (not just
     // `just_pressed`) keeps every arrow pressed within a single frame, in
     // press order — rapid taps no longer collapse into one.
-    let pressed_keys: Vec<KeyCode> = key_events
-        .read()
-        .filter(|ev| ev.state == ButtonState::Pressed && !ev.repeat)
-        .map(|ev| ev.key_code)
-        .collect();
+    let mut pressed_keys: Vec<KeyCode> = Vec::new();
+    let mut pressed_chars: Vec<char> = Vec::new();
+    for ev in key_events.read() {
+        if ev.state != ButtonState::Pressed || ev.repeat {
+            continue;
+        }
+        pressed_keys.push(ev.key_code);
+        if let Some(t) = &ev.text {
+            pressed_chars.extend(t.chars());
+        }
+    }
 
     let ended = game.0.game_over || game.0.won;
 
+    // Game over (not won): scoreboard flow — name entry, then top scores.
+    // F2 starts a new game immediately at any point of it.
+    if game.0.game_over && !game.0.won {
+        match flow.phase {
+            ScoreboardPhase::EnterName => {
+                for key in &pressed_keys {
+                    match *key {
+                        Enter => confirm_name(&game.0, &mut flow),
+                        F2 => {
+                            restart_session(
+                                &mut game,
+                                &mut pause,
+                                &mut restart_prompt,
+                                &mut flow,
+                                &mut commands,
+                                &mut meshes,
+                                &mut materials,
+                                &mut images,
+                                &mut board_assets,
+                                &layout,
+                                &mut motion,
+                                &mut mouth_cache,
+                                &q_board,
+                            );
+                            return;
+                        }
+                        Backspace => {
+                            flow.name_buf.pop();
+                        }
+                        _ => {}
+                    }
+                }
+                for c in pressed_chars {
+                    let c = c.to_ascii_uppercase();
+                    if (c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == ' ')
+                        && flow.name_buf.len() < MAX_NAME_LEN
+                    {
+                        flow.name_buf.push(c);
+                    }
+                }
+                return;
+            }
+            ScoreboardPhase::Scores => {
+                let again = pressed_keys.iter().any(|k| {
+                    matches!(k, F2 | Enter | ArrowUp | ArrowDown | ArrowLeft | ArrowRight)
+                });
+                if again {
+                    restart_session(
+                        &mut game,
+                        &mut pause,
+                        &mut restart_prompt,
+                        &mut flow,
+                        &mut commands,
+                        &mut meshes,
+                        &mut materials,
+                        &mut images,
+                        &mut board_assets,
+                        &layout,
+                        &mut motion,
+                        &mut mouth_cache,
+                        &q_board,
+                    );
+                }
+                return;
+            }
+            ScoreboardPhase::Hidden => return,
+        }
+    }
+
     if ended {
         let quick_restart = keys.just_pressed(Enter)
+            || keys.just_pressed(F2)
             || keys.just_pressed(ArrowUp)
             || keys.just_pressed(ArrowDown)
             || keys.just_pressed(ArrowLeft)
             || keys.just_pressed(ArrowRight);
         if quick_restart {
-            restart_prompt.0 = false;
-            game.0.reset_session();
-            pause.0 = 0;
-            rebuild_board(
+            restart_session(
+                &mut game,
+                &mut pause,
+                &mut restart_prompt,
+                &mut flow,
                 &mut commands,
                 &mut meshes,
                 &mut materials,
                 &mut images,
                 &mut board_assets,
-                &game.0,
-                layout.tile,
-                &q_board,
+                &layout,
                 &mut motion,
                 &mut mouth_cache,
+                &q_board,
             );
-            return;
         }
+        return;
     }
 
     if restart_prompt.0 {
         if keys.just_pressed(KeyY) || keys.just_pressed(F2) {
-            restart_prompt.0 = false;
-            game.0.reset_session();
-            pause.0 = 0;
-            rebuild_board(
+            restart_session(
+                &mut game,
+                &mut pause,
+                &mut restart_prompt,
+                &mut flow,
                 &mut commands,
                 &mut meshes,
                 &mut materials,
                 &mut images,
                 &mut board_assets,
-                &game.0,
-                layout.tile,
-                &q_board,
+                &layout,
                 &mut motion,
                 &mut mouth_cache,
+                &q_board,
             );
             return;
         }
@@ -93,10 +228,6 @@ pub fn keyboard_input(
 
     if keys.just_pressed(F2) {
         restart_prompt.0 = true;
-        return;
-    }
-
-    if ended {
         return;
     }
 

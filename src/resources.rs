@@ -2,6 +2,7 @@
 
 use bevy::prelude::*;
 use rustman::gameplay::Game;
+use rustman::scoreboard::ScoreEntry;
 
 #[derive(Resource)]
 pub struct BoardLayout {
@@ -60,3 +61,43 @@ pub struct BoardAssets {
 /// F2: first press asks to restart; second F2 or Y confirms; Esc/N cancels.
 #[derive(Resource, Default)]
 pub struct RestartConfirmPending(pub bool);
+
+/// Which game-over scoreboard screen is shown.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ScoreboardPhase {
+    Hidden,
+    /// Typing the player name (prefilled with the last name on this device).
+    EnterName,
+    /// Top-scores list after the name was confirmed.
+    Scores,
+}
+
+/// Game-over flow: name entry → save to `scores.csv` → show top scores.
+#[derive(Resource)]
+pub struct ScoreboardFlow {
+    pub phase: ScoreboardPhase,
+    pub name_buf: String,
+    /// Scoreboard snapshot for display (loaded on game over, updated on save).
+    pub entries: Vec<ScoreEntry>,
+}
+
+impl Default for ScoreboardFlow {
+    fn default() -> Self {
+        Self {
+            phase: ScoreboardPhase::Hidden,
+            name_buf: String::new(),
+            entries: Vec::new(),
+        }
+    }
+}
+
+/// Cached rendered text for the scoreboard overlay (rebuilt only on change).
+#[derive(Resource, Default)]
+pub struct ScoreboardTextCache(pub String);
+
+/// Brick-texture assets for the F2 restart prompt panel (created once).
+#[derive(Resource, Default)]
+pub struct PromptPanelAssets {
+    pub material: Option<Handle<ColorMaterial>>,
+    pub image: Option<Handle<Image>>,
+}

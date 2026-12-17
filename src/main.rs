@@ -23,12 +23,12 @@ use layout::update_board_layout;
 use maps_cli::load_game_maps;
 use resources::{
     BoardAssets, BoardLayout, GameRes, HudTextCache, LevelPauseTicks, PacmanMouthCache,
-    PlayerMotion, RestartConfirmPending,
+    PlayerMotion, PromptPanelAssets, RestartConfirmPending, ScoreboardFlow, ScoreboardTextCache,
 };
 use systems::{
     blink_monster_mouths, game_fixed_tick, interpolate_player, keyboard_input, spawn_camera,
-    spawn_status_hud, sync_dynamic_sprites, sync_static_tiles, update_pacman_mouth,
-    update_status_hud,
+    spawn_status_hud, sync_dynamic_sprites, sync_restart_prompt_ui, sync_scoreboard_ui,
+    sync_static_tiles, update_pacman_mouth, update_status_hud,
 };
 
 fn main() {
@@ -62,6 +62,9 @@ fn main() {
         })
         .insert_resource(LevelPauseTicks::default())
         .insert_resource(RestartConfirmPending::default())
+        .insert_resource(ScoreboardFlow::default())
+        .insert_resource(ScoreboardTextCache::default())
+        .insert_resource(PromptPanelAssets::default())
         .insert_resource(PacmanMouthCache::default())
         .insert_resource(HudTextCache::default())
         .insert_resource(BoardAssets::default())
@@ -84,6 +87,8 @@ fn main() {
                 update_pacman_mouth.after(interpolate_player),
                 blink_monster_mouths.after(update_pacman_mouth),
                 update_status_hud.after(update_board_layout),
+                sync_restart_prompt_ui.after(update_board_layout),
+                sync_scoreboard_ui.after(update_board_layout),
             ),
         )
         .run();
