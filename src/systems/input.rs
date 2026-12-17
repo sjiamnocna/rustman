@@ -1,3 +1,5 @@
+use bevy::input::ButtonState;
+use bevy::input::keyboard::KeyboardInput;
 use bevy::prelude::*;
 use rustman::movement::Direction;
 
@@ -10,6 +12,7 @@ use crate::resources::{
 
 pub fn keyboard_input(
     keys: Res<ButtonInput<KeyCode>>,
+    mut key_events: MessageReader<KeyboardInput>,
     mut game: ResMut<GameRes>,
     mut pause: ResMut<LevelPauseTicks>,
     mut restart_prompt: ResMut<RestartConfirmPending>,
@@ -24,6 +27,15 @@ pub fn keyboard_input(
     q_board: Query<Entity, With<BoardEntity>>,
 ) {
     use KeyCode::*;
+
+    // Collect this frame's key presses once. Reading raw events (not just
+    // `just_pressed`) keeps every arrow pressed within a single frame, in
+    // press order — rapid taps no longer collapse into one.
+    let pressed_keys: Vec<KeyCode> = key_events
+        .read()
+        .filter(|ev| ev.state == ButtonState::Pressed && !ev.repeat)
+        .map(|ev| ev.key_code)
+        .collect();
 
     let ended = game.0.game_over || game.0.won;
 
@@ -88,26 +100,25 @@ pub fn keyboard_input(
         return;
     }
 
-    // Input is sampled every frame (not only on move ticks). A tap sets a sticky
-    // `desired` turn that `move_on_map` keeps trying until the corridor opens.
-    // Held keys must not overwrite that pending turn (otherwise a quick arrow
+    // Input is sampled every frame (not only on move ticks). Each tap queues a
+    // turn that `move_on_map` keeps trying until the corridor opens.
+    // Held keys must not overwrite a queued tap (otherwise a quick arrow
     // while still holding the previous key is lost before the next grid step).
-    let mut tap = None;
-    if keys.just_pressed(KeyW) || keys.just_pressed(ArrowUp) {
-        tap = Some(Direction::Up);
+    let mut tapped = false;
+    for key in &pressed_keys {
+        let d = match *key {
+            KeyW | ArrowUp => Some(Direction::Up),
+            KeyS | ArrowDown => Some(Direction::Down),
+            KeyA | ArrowLeft => Some(Direction::Left),
+            KeyD | ArrowRight => Some(Direction::Right),
+            _ => None,
+        };
+        if let Some(d) = d {
+            game.0.player.set_direction(d);
+            tapped = true;
+        }
     }
-    if keys.just_pressed(KeyS) || keys.just_pressed(ArrowDown) {
-        tap = Some(Direction::Down);
-    }
-    if keys.just_pressed(KeyA) || keys.just_pressed(ArrowLeft) {
-        tap = Some(Direction::Left);
-    }
-    if keys.just_pressed(KeyD) || keys.just_pressed(ArrowRight) {
-        tap = Some(Direction::Right);
-    }
-    if let Some(d) = tap {
-        game.0.player.set_direction(d);
-    } else {
+    if !tapped {
         let held = [
             (keys.pressed(KeyW) || keys.pressed(ArrowUp), Direction::Up),
             (
