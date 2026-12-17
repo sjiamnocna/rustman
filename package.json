@@ -1,0 +1,10 @@
+{
+  "name": "rustman",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Bun task scripts for the VSCode tasks (replacing the Makefile run/build targets).",
+  "scripts": {
+    "build": "cargo build --release",
+    "run": "bun scripts/run.ts"
+  }
+}
