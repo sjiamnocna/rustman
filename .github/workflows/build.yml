@@ -18,6 +18,7 @@ jobs:
   build-linux:
     name: Linux x86_64
     runs-on: ubuntu-22.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -57,6 +58,7 @@ jobs:
     runs-on: windows-latest
     # Optional: must not block Linux-first latest release.
     continue-on-error: true
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -95,6 +97,9 @@ jobs:
     runs-on: macos-14
     # Optional: must not block Linux-first latest release.
     continue-on-error: true
+    # Bounded so a hung Mac build fails fast instead of stalling the run for 6h;
+    # the publish job below ships Linux/Windows assets even if this times out.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -143,13 +148,16 @@ jobs:
   publish-latest:
     name: Publish latest release
     needs: [build-linux, build-windows, build-macos]
+    # always() without !cancelled(): a failed/cancelled/timed-out optional
+    # platform job (Windows/macOS) must never block publishing Linux assets.
+    # Only a green Linux job gates the release.
     if: >-
       always()
-      && !cancelled()
       && github.event_name == 'push'
       && github.ref == 'refs/heads/main'
       && needs.build-linux.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@v4
@@ -168,6 +176,7 @@ jobs:
           mkdir -p release
           : > release/SHA256SUMS.txt
           : > release/INCLUDED.md
+          : > release/SKIPPED.md
 
           copy_pair() {
             local dir="$1"; shift
@@ -197,6 +206,7 @@ jobs:
             echo "| \`rustman-x86_64-pc-windows-msvc.exe\` (+ \`.zip\`) | Windows x86_64 |" >> release/INCLUDED.md
           else
             echo "Windows build missing — skipping those assets" >> "$GITHUB_STEP_SUMMARY"
+            echo "| Windows x86_64 | build failed or timed out — not included |" >> release/SKIPPED.md
           fi
 
           # Optional: macOS
@@ -209,6 +219,7 @@ jobs:
             echo "| \`rustman-x86_64-apple-darwin\` (+ \`.tar.gz\`) | macOS Intel |" >> release/INCLUDED.md
           else
             echo "macOS build missing — skipping those assets" >> "$GITHUB_STEP_SUMMARY"
+            echo "| macOS (Apple Silicon + Intel) | build failed or timed out — not included |" >> release/SKIPPED.md
           fi
 
           for f in \
@@ -230,6 +241,14 @@ jobs:
             echo "|------|----------|"
             cat release/INCLUDED.md
             echo
+            if [[ -s release/SKIPPED.md ]]; then
+              echo "## Not included in this build"
+              echo
+              echo "| Platform | Reason |"
+              echo "|----------|--------|"
+              cat release/SKIPPED.md
+              echo
+            fi
             echo "Linux is required; Windows/macOS are included when their CI jobs succeed."
             echo "Versioned releases use \`v*\` tags (see the **Release** workflow)."
           } > release/BODY.md

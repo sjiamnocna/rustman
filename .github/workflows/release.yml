@@ -17,6 +17,7 @@ jobs:
   ensure-main:
     name: Gate on main
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       should_build: ${{ steps.check.outputs.should_build }}
     steps:
@@ -48,6 +49,7 @@ jobs:
     needs: ensure-main
     if: needs.ensure-main.outputs.should_build == 'true'
     runs-on: ubuntu-22.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -87,6 +89,7 @@ jobs:
     if: needs.ensure-main.outputs.should_build == 'true'
     runs-on: windows-latest
     continue-on-error: true
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -124,6 +127,9 @@ jobs:
     if: needs.ensure-main.outputs.should_build == 'true'
     runs-on: macos-14
     continue-on-error: true
+    # Bounded so a hung Mac build fails fast instead of stalling the run for 6h;
+    # the publish job below ships Linux/Windows assets even if this times out.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -171,13 +177,15 @@ jobs:
     name: GitHub Release
     needs: [ensure-main, build-linux, build-windows, build-macos]
     # Linux required; Windows/macOS optional extras.
+    # always() without !cancelled(): a failed/cancelled/timed-out optional
+    # platform job (Windows/macOS) must never block publishing Linux assets.
     if: >-
       always()
-      && !cancelled()
       && needs.ensure-main.outputs.should_build == 'true'
       && startsWith(github.ref, 'refs/tags/v')
       && needs.build-linux.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Download all artifacts
         uses: actions/download-artifact@v4
@@ -195,6 +203,7 @@ jobs:
           mkdir -p release
           : > release/SHA256SUMS.txt
           : > release/INCLUDED.md
+          : > release/SKIPPED.md
 
           copy_pair() {
             local dir="$1"; shift
@@ -220,6 +229,9 @@ jobs:
               rustman-x86_64-pc-windows-msvc.exe \
               rustman-x86_64-pc-windows-msvc.exe.zip; then
             echo "| \`rustman-x86_64-pc-windows-msvc.exe\` (+ \`.zip\`) | Windows x86_64 |" >> release/INCLUDED.md
+          else
+            echo "Windows build missing — skipping those assets" >> "$GITHUB_STEP_SUMMARY"
+            echo "| Windows x86_64 | build failed or timed out — not included |" >> release/SKIPPED.md
           fi
 
           if copy_pair dist/rustman-macos \
@@ -229,6 +241,9 @@ jobs:
               rustman-x86_64-apple-darwin.tar.gz; then
             echo "| \`rustman-aarch64-apple-darwin\` (+ \`.tar.gz\`) | macOS Apple Silicon |" >> release/INCLUDED.md
             echo "| \`rustman-x86_64-apple-darwin\` (+ \`.tar.gz\`) | macOS Intel |" >> release/INCLUDED.md
+          else
+            echo "macOS build missing — skipping those assets" >> "$GITHUB_STEP_SUMMARY"
+            echo "| macOS (Apple Silicon + Intel) | build failed or timed out — not included |" >> release/SKIPPED.md
           fi
 
           for f in \
@@ -250,6 +265,14 @@ jobs:
             echo "|------|----------|"
             cat release/INCLUDED.md
             echo
+            if [[ -s release/SKIPPED.md ]]; then
+              echo "## Not included in this release"
+              echo
+              echo "| Platform | Reason |"
+              echo "|----------|--------|"
+              cat release/SKIPPED.md
+              echo
+            fi
             echo "Linux is required; Windows/macOS are included when those CI jobs succeed."
             echo "Continuous builds from \`main\` also update the [\`latest\`](https://github.com/sjiamnocna/rustman/releases/tag/latest) prerelease."
           } > release/BODY.md
