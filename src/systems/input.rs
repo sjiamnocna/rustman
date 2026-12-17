@@ -4,22 +4,21 @@ use bevy::prelude::*;
 use rustman::gameplay::Game;
 use rustman::movement::Direction;
 use rustman::scoreboard::{
-    MAX_NAME_LEN, last_name_path, load_scores, record_score, sanitize_name, save_last_name,
-    save_scores, scores_path,
+    MAX_NAME_LEN, last_name_path, load_last_name, load_scores, record_score, sanitize_name,
+    save_last_name, save_scores, scores_path,
 };
 
 use crate::board::rebuild_board;
 use crate::components::BoardEntity;
 use crate::resources::{
     BoardAssets, BoardLayout, GameRes, LevelPauseTicks, PacmanMouthCache, PlayerMotion,
-    RestartConfirmPending, ScoreboardFlow, ScoreboardPhase,
+    ScoreboardFlow, ScoreboardPhase,
 };
 
 #[allow(clippy::too_many_arguments)]
 fn restart_session(
     game: &mut GameRes,
     pause: &mut LevelPauseTicks,
-    restart_prompt: &mut RestartConfirmPending,
     flow: &mut ScoreboardFlow,
     commands: &mut Commands,
     meshes: &mut ResMut<Assets<Mesh>>,
@@ -31,9 +30,9 @@ fn restart_session(
     mouth_cache: &mut PacmanMouthCache,
     q_board: &Query<Entity, With<BoardEntity>>,
 ) {
-    restart_prompt.0 = false;
     flow.phase = ScoreboardPhase::Hidden;
     flow.name_buf.clear();
+    flow.saved = false;
     game.0.reset_session();
     pause.0 = 0;
     rebuild_board(
@@ -50,9 +49,9 @@ fn restart_session(
     );
 }
 
-/// Confirm the entered name: update the CSV high score, remember the name for
-/// next time on this device, then show the scoreboard.
-fn confirm_name(game: &Game, flow: &mut ScoreboardFlow) {
+/// Save the current run to `scores.csv` (highest score per name) and remember
+/// the name for next time on this device.
+fn save_score(game: &Game, flow: &mut ScoreboardFlow) {
     let sanitized = sanitize_name(&flow.name_buf);
     let name = if sanitized.is_empty() {
         "PLAYER".to_string()
@@ -65,7 +64,24 @@ fn confirm_name(game: &Game, flow: &mut ScoreboardFlow) {
     let _ = save_last_name(&last_name_path(), &name);
     flow.entries = entries;
     flow.name_buf = name;
-    flow.phase = ScoreboardPhase::Scores;
+    flow.saved = true;
+}
+
+/// Open the scoreboard in "really start a new game?" mode (manual F2 during play).
+fn open_confirm_restart(flow: &mut ScoreboardFlow) {
+    flow.phase = ScoreboardPhase::ConfirmRestart;
+    flow.name_buf = load_last_name(&last_name_path());
+    flow.entries = load_scores(&scores_path());
+    flow.saved = false;
+}
+
+fn push_name_char(flow: &mut ScoreboardFlow, c: char) {
+    let c = c.to_ascii_uppercase();
+    if (c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == ' ')
+        && flow.name_buf.len() < MAX_NAME_LEN
+    {
+        flow.name_buf.push(c);
+    }
 }
 
 pub fn keyboard_input(
@@ -73,7 +89,6 @@ pub fn keyboard_input(
     mut key_events: MessageReader<KeyboardInput>,
     mut game: ResMut<GameRes>,
     mut pause: ResMut<LevelPauseTicks>,
-    mut restart_prompt: ResMut<RestartConfirmPending>,
     mut flow: ResMut<ScoreboardFlow>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -111,12 +126,14 @@ pub fn keyboard_input(
             ScoreboardPhase::EnterName => {
                 for key in &pressed_keys {
                     match *key {
-                        Enter => confirm_name(&game.0, &mut flow),
+                        Enter => {
+                            save_score(&game.0, &mut flow);
+                            flow.phase = ScoreboardPhase::Scores;
+                        }
                         F2 => {
                             restart_session(
                                 &mut game,
                                 &mut pause,
-                                &mut restart_prompt,
                                 &mut flow,
                                 &mut commands,
                                 &mut meshes,
@@ -137,12 +154,7 @@ pub fn keyboard_input(
                     }
                 }
                 for c in pressed_chars {
-                    let c = c.to_ascii_uppercase();
-                    if (c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == ' ')
-                        && flow.name_buf.len() < MAX_NAME_LEN
-                    {
-                        flow.name_buf.push(c);
-                    }
+                    push_name_char(&mut flow, c);
                 }
                 return;
             }
@@ -154,7 +166,6 @@ pub fn keyboard_input(
                     restart_session(
                         &mut game,
                         &mut pause,
-                        &mut restart_prompt,
                         &mut flow,
                         &mut commands,
                         &mut meshes,
@@ -169,8 +180,55 @@ pub fn keyboard_input(
                 }
                 return;
             }
-            ScoreboardPhase::Hidden => return,
+            _ => return,
         }
+    }
+
+    // Manual F2 during play: open the scoreboard with "Really start a new
+    // game?" — F2 again saves the score and starts a new game, ESC continues.
+    if flow.phase == ScoreboardPhase::ConfirmRestart {
+        for key in &pressed_keys {
+            match *key {
+                F2 => {
+                    if !flow.saved {
+                        save_score(&game.0, &mut flow);
+                    }
+                    restart_session(
+                        &mut game,
+                        &mut pause,
+                        &mut flow,
+                        &mut commands,
+                        &mut meshes,
+                        &mut materials,
+                        &mut images,
+                        &mut board_assets,
+                        &layout,
+                        &mut motion,
+                        &mut mouth_cache,
+                        &q_board,
+                    );
+                    return;
+                }
+                Enter => {
+                    if !flow.saved {
+                        save_score(&game.0, &mut flow);
+                    }
+                }
+                Escape | KeyN => {
+                    flow.phase = ScoreboardPhase::Hidden;
+                    flow.name_buf.clear();
+                    return;
+                }
+                Backspace => {
+                    flow.name_buf.pop();
+                }
+                _ => {}
+            }
+        }
+        for c in pressed_chars {
+            push_name_char(&mut flow, c);
+        }
+        return;
     }
 
     if ended {
@@ -184,7 +242,6 @@ pub fn keyboard_input(
             restart_session(
                 &mut game,
                 &mut pause,
-                &mut restart_prompt,
                 &mut flow,
                 &mut commands,
                 &mut meshes,
@@ -196,38 +253,12 @@ pub fn keyboard_input(
                 &mut mouth_cache,
                 &q_board,
             );
-        }
-        return;
-    }
-
-    if restart_prompt.0 {
-        if keys.just_pressed(KeyY) || keys.just_pressed(F2) {
-            restart_session(
-                &mut game,
-                &mut pause,
-                &mut restart_prompt,
-                &mut flow,
-                &mut commands,
-                &mut meshes,
-                &mut materials,
-                &mut images,
-                &mut board_assets,
-                &layout,
-                &mut motion,
-                &mut mouth_cache,
-                &q_board,
-            );
-            return;
-        }
-        if keys.just_pressed(Escape) || keys.just_pressed(KeyN) {
-            restart_prompt.0 = false;
-            return;
         }
         return;
     }
 
     if keys.just_pressed(F2) {
-        restart_prompt.0 = true;
+        open_confirm_restart(&mut flow);
         return;
     }
 

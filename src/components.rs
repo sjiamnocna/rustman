@@ -38,10 +38,6 @@ pub struct MainCamera;
 #[derive(Component)]
 pub struct GameStatusBar;
 
-/// Any entity of the F2 restart prompt window (tagged for bulk despawn).
-#[derive(Component)]
-pub struct PromptUi;
-
-/// Any entity of the game-over scoreboard overlay (tagged for bulk despawn).
+/// Any entity of the scoreboard overlay (tagged for bulk despawn).
 #[derive(Component)]
 pub struct ScoreboardUi;

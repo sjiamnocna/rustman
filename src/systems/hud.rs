@@ -3,7 +3,7 @@ use bevy::ui::widget::Text as UiText;
 use rustman::gameplay::Game;
 
 use crate::components::GameStatusBar;
-use crate::resources::{GameRes, HudTextCache, RestartConfirmPending, StatusHudRoot};
+use crate::resources::{GameRes, HudTextCache, StatusHudRoot};
 
 pub fn spawn_status_hud(mut commands: Commands) {
     let e = commands
@@ -33,25 +33,8 @@ pub fn spawn_status_hud(mut commands: Commands) {
     commands.insert_resource(StatusHudRoot(e));
 }
 
-pub fn format_status_hud(game: &Game, restart_prompt: bool) -> String {
+pub fn format_status_hud(game: &Game) -> String {
     let hearts = "♥".repeat(game.lives.max(0) as usize);
-    if restart_prompt {
-        if game.won {
-            return "You won. Start a new session? F2 or Y — Esc or N to cancel.".to_string();
-        }
-        if game.game_over {
-            return "Game over. Start a new session? F2 or Y — Esc or N to cancel.".to_string();
-        }
-        return format!(
-            "{}  |  {}  |  Level {}/{}  |  Score {}  |  Dots {}  |  RESTART? F2 again — restart, ESC — continue",
-            hearts,
-            game.current_map.name,
-            game.current_level + 1,
-            game.maps.len(),
-            game.score,
-            game.current_map.count_dots(),
-        );
-    }
     if game.won {
         return "You won — all levels cleared.  Press Enter, F2 or an arrow key to play again."
             .to_string();
@@ -61,7 +44,7 @@ pub fn format_status_hud(game: &Game, restart_prompt: bool) -> String {
             .to_string();
     }
     format!(
-        "{}  |  {}  |  Level {}/{}  |  Score {}  |  Dots {}  |  WASD / arrows  |  Q quit  |  F2 restart (confirm)",
+        "{}  |  {}  |  Level {}/{}  |  Score {}  |  Dots {}  |  WASD / arrows  |  Q quit  |  F2 new game",
         hearts,
         game.current_map.name,
         game.current_level + 1,
@@ -73,7 +56,6 @@ pub fn format_status_hud(game: &Game, restart_prompt: bool) -> String {
 
 pub fn update_status_hud(
     game: Res<GameRes>,
-    restart_prompt: Res<RestartConfirmPending>,
     root: Option<Res<StatusHudRoot>>,
     mut cache: ResMut<HudTextCache>,
     mut q: Query<&mut UiText, With<GameStatusBar>>,
@@ -84,7 +66,7 @@ pub fn update_status_hud(
     let Ok(mut text) = q.get_mut(root.0) else {
         return;
     };
-    let s = format_status_hud(&game.0, restart_prompt.0);
+    let s = format_status_hud(&game.0);
     if cache.0 == s {
         return;
     }

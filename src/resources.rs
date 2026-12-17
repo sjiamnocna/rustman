@@ -58,27 +58,28 @@ pub struct BoardAssets {
     pub images: Vec<Handle<Image>>,
 }
 
-/// F2: first press asks to restart; second F2 or Y confirms; Esc/N cancels.
-#[derive(Resource, Default)]
-pub struct RestartConfirmPending(pub bool);
-
-/// Which game-over scoreboard screen is shown.
+/// Which scoreboard screen is shown.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ScoreboardPhase {
     Hidden,
-    /// Typing the player name (prefilled with the last name on this device).
+    /// Game over: typing the player name (prefilled with the last name on this device).
     EnterName,
     /// Top-scores list after the name was confirmed.
     Scores,
+    /// Manual F2 during play: scoreboard + "Really start a new game?".
+    /// F2 again saves the score and starts a new game; ESC continues playing.
+    ConfirmRestart,
 }
 
-/// Game-over flow: name entry → save to `scores.csv` → show top scores.
+/// Scoreboard overlay flow: name entry → save to `scores.csv` → top scores.
 #[derive(Resource)]
 pub struct ScoreboardFlow {
     pub phase: ScoreboardPhase,
     pub name_buf: String,
-    /// Scoreboard snapshot for display (loaded on game over, updated on save).
+    /// Scoreboard snapshot for display (loaded on open, updated on save).
     pub entries: Vec<ScoreEntry>,
+    /// Whether the current run's score was already written to the CSV.
+    pub saved: bool,
 }
 
 impl Default for ScoreboardFlow {
@@ -87,6 +88,7 @@ impl Default for ScoreboardFlow {
             phase: ScoreboardPhase::Hidden,
             name_buf: String::new(),
             entries: Vec::new(),
+            saved: false,
         }
     }
 }
@@ -95,9 +97,9 @@ impl Default for ScoreboardFlow {
 #[derive(Resource, Default)]
 pub struct ScoreboardTextCache(pub String);
 
-/// Brick-texture assets for the F2 restart prompt panel (created once).
+/// Brick-texture assets for the scoreboard panel frame (created once).
 #[derive(Resource, Default)]
-pub struct PromptPanelAssets {
+pub struct BrickPanelAssets {
     pub material: Option<Handle<ColorMaterial>>,
     pub image: Option<Handle<Image>>,
 }
