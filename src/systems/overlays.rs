@@ -23,6 +23,8 @@ const PANEL_BG: Color = Color::srgba(0.02, 0.03, 0.10, 0.88);
 fn centered_root() -> Node {
     Node {
         position_type: PositionType::Absolute,
+        top: Val::Px(0.0),
+        left: Val::Px(0.0),
         width: Val::Percent(100.0),
         height: Val::Percent(100.0),
         align_items: AlignItems::Center,
@@ -114,6 +116,7 @@ fn spawn_scoreboard_panel(
                             column_gap: Val::Px(8.0),
                             padding: UiRect::axes(Val::Px(36.0), Val::Px(20.0)),
                             border: UiRect::all(Val::Px(3.0)),
+                            min_width: Val::Px(320.0),
                             ..default()
                         },
                         BackgroundColor(PANEL_BG),
@@ -195,5 +198,61 @@ pub fn sync_scoreboard_ui(
             &game.0,
             &flow,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::resources::{BrickPanelAssets, ScoreboardTextCache};
+    use rustman::map::load_baked_maps;
+
+    fn test_app() -> App {
+        let mut app = App::new();
+        let game = Game::new(load_baked_maps().unwrap(), false).unwrap();
+        app.insert_resource(GameRes(game));
+        app.insert_resource(ScoreboardFlow::default());
+        app.insert_resource(ScoreboardTextCache::default());
+        app.insert_resource(BrickPanelAssets::default());
+        app.insert_resource(Assets::<Image>::default());
+        app.insert_resource(Assets::<ColorMaterial>::default());
+        app.add_systems(Update, sync_scoreboard_ui);
+        app
+    }
+
+    fn overlay_count(app: &mut App) -> usize {
+        let world = app.world_mut();
+        let mut q = world.query::<&ScoreboardUi>();
+        q.iter(world).count()
+    }
+
+    #[test]
+    fn overlay_spawns_on_confirm_restart_and_despawns_on_hidden() {
+        let mut app = test_app();
+        app.update();
+        assert_eq!(overlay_count(&mut app), 0);
+
+        app.world_mut().resource_mut::<ScoreboardFlow>().phase = ScoreboardPhase::ConfirmRestart;
+        app.update();
+        assert!(
+            overlay_count(&mut app) > 0,
+            "overlay entities should exist in ConfirmRestart"
+        );
+
+        app.world_mut().resource_mut::<ScoreboardFlow>().phase = ScoreboardPhase::Hidden;
+        app.update();
+        assert_eq!(overlay_count(&mut app), 0, "overlay should be despawned");
+    }
+
+    #[test]
+    fn game_over_auto_opens_enter_name() {
+        let mut app = test_app();
+        app.world_mut().resource_mut::<GameRes>().0.game_over = true;
+        app.update();
+        assert_eq!(
+            app.world().resource::<ScoreboardFlow>().phase,
+            ScoreboardPhase::EnterName
+        );
+        assert!(overlay_count(&mut app) > 0);
     }
 }
