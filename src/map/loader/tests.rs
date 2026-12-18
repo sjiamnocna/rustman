@@ -25,7 +25,8 @@ fn load_two_maps_same_size() {
 #[test]
 fn load_baked_maps_pack() {
     let maps = crate::map::load_baked_maps().expect("load baked maps pack");
-    assert_eq!(maps.len(), 5);
+    // Same level count as the original Pampuch (ten pre-made levels).
+    assert_eq!(maps.len(), 10);
     assert_eq!(maps[0].name, "JANČA 2026");
     let (w, h) = (maps[0].width, maps[0].height);
     for m in &maps {

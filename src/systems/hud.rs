@@ -3,9 +3,10 @@ use bevy::ui::widget::Text as UiText;
 use rustman::gameplay::Game;
 
 use crate::components::GameStatusBar;
+use crate::font::GameFont;
 use crate::resources::{GameRes, HudTextCache, StatusHudRoot};
 
-pub fn spawn_status_hud(mut commands: Commands) {
+pub fn spawn_status_hud(mut commands: Commands, font: Res<GameFont>) {
     let e = commands
         .spawn((
             GameStatusBar,
@@ -24,6 +25,7 @@ pub fn spawn_status_hud(mut commands: Commands) {
             BackgroundColor(Color::srgba(0.05, 0.06, 0.12, 0.92)),
             UiText::new(""),
             TextFont {
+                font: FontSource::Handle(font.0.clone()),
                 font_size: FontSize::Px(17.0),
                 ..default()
             },

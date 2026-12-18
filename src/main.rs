@@ -11,6 +11,7 @@ use rustman::gameplay::Game;
 mod board;
 mod components;
 mod constants;
+mod font;
 mod layout;
 mod maps_cli;
 mod meshes;
@@ -19,6 +20,7 @@ mod systems;
 
 use board::setup_scene;
 use constants::{REF_TILE, TICK_SECS, settings};
+use font::load_game_font;
 use layout::update_board_layout;
 use maps_cli::load_game_maps;
 use resources::{
@@ -70,7 +72,7 @@ fn main() {
         .insert_resource(Time::<Fixed>::from_seconds(TICK_SECS as f64))
         .add_systems(
             Startup,
-            (spawn_camera, setup_scene, spawn_status_hud).chain(),
+            (spawn_camera, load_game_font, setup_scene, spawn_status_hud).chain(),
         )
         .add_systems(PreUpdate, keyboard_input.after(InputSystems))
         .add_systems(FixedUpdate, game_fixed_tick)

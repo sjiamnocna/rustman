@@ -75,12 +75,17 @@ fn open_confirm_restart(flow: &mut ScoreboardFlow) {
     flow.saved = false;
 }
 
+/// Accept any Unicode letter/digit (so "Janča" works), uppercased the Unicode
+/// way (č → Č); length is counted in characters, not bytes.
 fn push_name_char(flow: &mut ScoreboardFlow, c: char) {
-    let c = c.to_ascii_uppercase();
-    if (c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == ' ')
-        && flow.name_buf.len() < MAX_NAME_LEN
-    {
-        flow.name_buf.push(c);
+    if !(c.is_alphanumeric() || c == '-' || c == '_' || c == ' ') {
+        return;
+    }
+    for up in c.to_uppercase() {
+        if flow.name_buf.chars().count() >= MAX_NAME_LEN {
+            break;
+        }
+        flow.name_buf.push(up);
     }
 }
 
@@ -307,5 +312,36 @@ pub fn keyboard_input(
     }
     if keys.just_pressed(KeyQ) {
         game.0.game_over = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn flow_with(buf: &str) -> ScoreboardFlow {
+        ScoreboardFlow {
+            name_buf: buf.to_string(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn name_entry_accepts_czech_chars_and_uppercases_them() {
+        let mut flow = flow_with("");
+        for c in "Janča".chars() {
+            push_name_char(&mut flow, c);
+        }
+        assert_eq!(flow.name_buf, "JANČA");
+    }
+
+    #[test]
+    fn name_entry_counts_chars_not_bytes_and_still_blocks_comma() {
+        let mut flow = flow_with("ččččččččččč"); // 11 chars, 22 bytes
+        push_name_char(&mut flow, 'č'); // input is uppercased: č → Č
+        assert_eq!(flow.name_buf, "čččččččččččČ"); // 12-char cap reached
+        push_name_char(&mut flow, 'a');
+        push_name_char(&mut flow, ',');
+        assert_eq!(flow.name_buf, "čččččččččččČ");
     }
 }

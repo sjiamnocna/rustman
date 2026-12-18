@@ -87,10 +87,12 @@ pub fn record_score(entries: &mut Vec<ScoreEntry>, name: &str, score: i32) {
     entries.truncate(MAX_ENTRIES);
 }
 
-/// Names are plain CSV-safe tokens: ASCII alphanumerics, space, `-`, `_`.
+/// Names are CSV-safe UTF-8 tokens: Unicode letters/digits, space, `-`, `_`.
+/// (`,`, newlines and other CSV metacharacters are still stripped, so the
+/// file format stays one `name,score` row per line.)
 pub fn sanitize_name(name: &str) -> String {
     name.chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == ' ')
+        .filter(|c| c.is_alphanumeric() || *c == '-' || *c == '_' || *c == ' ')
         .collect::<String>()
         .trim()
         .chars()
@@ -152,6 +154,15 @@ mod tests {
         assert_eq!(sanitize_name("  Ja,da\"x "), "Jadax");
         assert_eq!(sanitize_name("verylongname123"), "verylongname");
         assert_eq!(sanitize_name(""), "");
+    }
+
+    #[test]
+    fn sanitize_keeps_czech_diacritics_but_stays_csv_safe() {
+        assert_eq!(sanitize_name("Janča"), "Janča");
+        assert_eq!(sanitize_name("Pepa Řepa"), "Pepa Řepa");
+        assert_eq!(sanitize_name("ŽĎÁba,1\nEVIL"), "ŽĎÁba1EVIL");
+        // Truncation is per character, not per byte (č is 2 bytes in UTF-8).
+        assert_eq!(sanitize_name("ččččččččččččč"), "čččččččččččč");
     }
 
     #[test]

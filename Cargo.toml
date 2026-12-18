@@ -32,6 +32,10 @@ bevy = { version = "0.20", default-features = false, features = [
 rand = "0.10"
 thiserror = "2"
 
+[dev-dependencies]
+# Test-only: assert the embedded font in `fonts/` really has Czech glyphs.
+ttf-parser = "0.25"
+
 [build-dependencies]
 # Same map parser/validator as the game — build fails if maps are unplayable.
 thiserror = "2"
