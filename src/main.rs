@@ -29,9 +29,10 @@ use resources::{
     LevelPauseTicks, PacmanMouthCache, PlayerMotion, ScoreboardFlow, ScoreboardTextCache,
 };
 use systems::{
-    blink_monster_mouths, game_fixed_tick, interpolate_player, keyboard_input, spawn_camera,
-    spawn_status_hud, sync_dynamic_sprites, sync_scoreboard_ui, sync_static_tiles,
-    sync_status_hud_style, update_pacman_mouth, update_status_hud,
+    animate_streak_trails, blink_monster_mouths, game_fixed_tick, interpolate_player,
+    keyboard_input, spawn_camera, spawn_status_hud, spawn_streak_effects, sync_dynamic_sprites,
+    sync_scoreboard_ui, sync_static_tiles, sync_status_hud_style, sync_streak_numbers,
+    update_pacman_mouth, update_status_hud,
 };
 
 fn main() {
@@ -95,6 +96,9 @@ fn main() {
             interpolate_player.after(sync_dynamic_sprites),
             update_pacman_mouth.after(interpolate_player),
             blink_monster_mouths.after(update_pacman_mouth),
+            spawn_streak_effects.after(update_board_layout),
+            animate_streak_trails.after(spawn_streak_effects),
+            sync_streak_numbers.after(spawn_streak_effects),
             update_status_hud.after(update_board_layout),
             sync_status_hud_style.after(update_board_layout),
             sync_scoreboard_ui.after(update_board_layout),

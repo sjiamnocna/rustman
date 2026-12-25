@@ -1,0 +1,148 @@
+//! Streak scoring: a run of consecutive dots leaves a glowing trail and drops
+//! the run length as a pick-up number on the last dot eaten.
+//!
+//! A streak counts ticks where the player ate a dot; one tick without a dot ends
+//! it. Runs of [`STREAK_MIN`] or more drag a [`StreakReward`] onto the board —
+//! walking over it banks `points` (the run length) on top of the dot score.
+
+use super::game::Game;
+
+/// Shortest run that pays out ("more than five dots in a row").
+pub const STREAK_MIN: usize = 6;
+
+/// A run that just ended; the render layer turns it into a glowing trail.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FinishedStreak {
+    pub cells: Vec<(i32, i32)>,
+    pub points: i32,
+}
+
+/// The number left on the trail; stepping on it banks `points`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StreakReward {
+    pub x: i32,
+    pub y: i32,
+    pub points: i32,
+}
+
+impl Game {
+    /// Streak bookkeeping for one tick, called after the player moved.
+    pub(crate) fn track_streak(&mut self, ate_dot: bool) {
+        if ate_dot {
+            self.streak_cells.push((self.player.x, self.player.y));
+        } else if !self.streak_cells.is_empty() {
+            self.finish_streak();
+        }
+    }
+
+    fn finish_streak(&mut self) {
+        let cells = std::mem::take(&mut self.streak_cells);
+        if cells.len() < STREAK_MIN {
+            return;
+        }
+        let points = cells.len() as i32;
+        let (x, y) = *cells.last().expect("a finished streak has a last cell");
+        self.finished_streaks.push(FinishedStreak { cells, points });
+        self.rewards.push(StreakReward { x, y, points });
+    }
+
+    /// Bank a number the player is standing on.
+    pub(crate) fn collect_reward(&mut self) {
+        let (x, y) = (self.player.x, self.player.y);
+        let Some(i) = self.rewards.iter().position(|r| r.x == x && r.y == y) else {
+            return;
+        };
+        let reward = self.rewards.remove(i);
+        self.score += reward.points;
+        self.bonus_score += reward.points;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::gameplay::Game;
+    use crate::map::load_maps_from_str;
+    use std::time::{Duration, Instant};
+
+    /// One row of dots with the player at the left end; no monsters.
+    fn corridor_game() -> Game {
+        let maps = load_maps_from_str("P-------\n").expect("map parses");
+        Game::new(maps, true).expect("non-empty maps")
+    }
+
+    fn tick(game: &mut Game, n: usize) {
+        let mut now = Instant::now();
+        for _ in 0..n {
+            game.update(now);
+            now += Duration::from_millis(250);
+        }
+    }
+
+    #[test]
+    fn short_runs_earn_nothing() {
+        let mut game = corridor_game();
+        tick(&mut game, 4);
+        game.handle_input_char('a'); // turn around, no dot on the way back
+        tick(&mut game, 1);
+        assert_eq!(game.streak_cells.len(), 0);
+        assert_eq!(game.rewards.len(), 0);
+        assert_eq!(game.finished_streaks.len(), 0);
+    }
+
+    #[test]
+    fn long_run_drops_the_run_length_on_the_last_dot() {
+        let mut game = corridor_game();
+        tick(&mut game, 7); // dots at x = 1..=7
+        assert_eq!(game.rewards.len(), 0, "the run is still going");
+        tick(&mut game, 1); // stuck against the right wall: no dot, run ends
+        assert_eq!(game.streak_cells.len(), 0);
+        assert_eq!(game.rewards.len(), 1);
+        let reward = game.rewards[0];
+        assert_eq!((reward.x, reward.y, reward.points), (7, 0, 7));
+        assert_eq!(game.finished_streaks.len(), 1);
+        assert_eq!(game.finished_streaks[0].cells.len(), 7);
+        assert_eq!(game.score, 70, "seven dots at ten points each");
+        assert_eq!(game.bonus_score, 0, "the drop pays only once eaten");
+    }
+
+    #[test]
+    fn walking_onto_the_number_banks_the_points() {
+        let mut game = corridor_game();
+        tick(&mut game, 8); // run ends, the number drops at (7,0)
+        game.handle_input_char('a');
+        tick(&mut game, 2); // x = 6, then 5
+        assert_eq!(game.rewards.len(), 1, "the number still lies there");
+        game.handle_input_char('d');
+        tick(&mut game, 2); // x = 6, then 7
+        assert_eq!(game.rewards.len(), 0, "the number was eaten");
+        assert_eq!(
+            game.score, 77,
+            "seventy for the dots plus seven for the run"
+        );
+        assert_eq!(game.bonus_score, 7);
+    }
+
+    #[test]
+    fn already_eaten_cells_do_not_extend_a_run() {
+        let mut game = corridor_game();
+        tick(&mut game, 8);
+        game.handle_input_char('a');
+        tick(&mut game, 3); // back over eaten cells: no dots
+        assert_eq!(game.streak_cells.len(), 0);
+        game.handle_input_char('d');
+        tick(&mut game, 1);
+        assert_eq!(game.streak_cells.len(), 0);
+        assert_eq!(game.rewards.len(), 1, "the old number is untouched");
+    }
+
+    #[test]
+    fn loading_a_level_clears_the_run() {
+        let mut game = corridor_game();
+        tick(&mut game, 8);
+        assert_eq!(game.rewards.len(), 1);
+        game.load_level(0);
+        assert_eq!(game.streak_cells.len(), 0);
+        assert_eq!(game.rewards.len(), 0);
+        assert_eq!(game.finished_streaks.len(), 0);
+    }
+}

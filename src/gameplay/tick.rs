@@ -42,6 +42,11 @@ impl Game {
             self.dot_eaten = false;
         }
 
+        // Collect first: a number dropped at the end of this tick must not be
+        // swallowed by the player before it has appeared on the board.
+        self.collect_reward();
+        self.track_streak(self.dot_eaten);
+
         let px = self.player.x;
         let py = self.player.y;
         for i in 0..self.monsters.len() {
@@ -88,6 +93,7 @@ impl Game {
     }
 
     fn apply_life_loss(&mut self, now: Instant) {
+        self.streak_cells.clear();
         self.lives -= 1;
         if self.lives <= 0 {
             self.game_over = true;

@@ -3,6 +3,8 @@
 mod distance;
 mod game;
 mod placement;
+mod streak;
 mod tick;
 
 pub use game::Game;
+pub use streak::{FinishedStreak, STREAK_MIN, StreakReward};

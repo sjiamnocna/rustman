@@ -109,9 +109,9 @@ fn snapshot_covers_every_baked_level() {
         "gallery index.html missing next to the screenshots"
     );
 
-    // The score on each frame is the sum of the dots eaten in that level and in
-    // every level simulated before it, valued by the level's speed modifier.
-    let mut expected = 0i32;
+    // The score on each frame is the dots eaten so far times their level value,
+    // plus the streak numbers the simulated player managed to eat.
+    let mut dots_total = 0i32;
     let mut log = stdout.lines();
     for (i, map) in maps.iter().enumerate() {
         let step = i + 1;
@@ -122,11 +122,13 @@ fn snapshot_covers_every_baked_level() {
         let dots = map.cells.iter().filter(|c| **c == Cell::Dot).count() as i32;
         let left = number_after(line, "dots left ");
         let score = number_after(line, "score ");
+        let bonus = number_after(line, "bonus ");
         let value = (10.0 * map.speed_modifier).round() as i32;
-        expected += (dots - left) * value;
+        dots_total += (dots - left) * value;
         assert_eq!(
-            score, expected,
-            "level {step} ({}): HUD score must equal the dots eaten across levels",
+            score,
+            dots_total + bonus,
+            "level {step} ({}): HUD score must equal dots eaten plus streak numbers",
             map.name
         );
     }
