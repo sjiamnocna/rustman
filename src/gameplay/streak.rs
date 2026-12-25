@@ -11,7 +11,7 @@ use super::game::Game;
 pub const STREAK_MIN: usize = 6;
 
 /// One point is taken off a lying number every this many ticks.
-pub const REWARD_DECAY_TICKS: u32 = 2;
+pub const REWARD_DECAY_TICKS: u32 = 4;
 
 /// A run that just ended; the render layer turns it into a glowing trail.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,6 +89,7 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
+    use super::REWARD_DECAY_TICKS;
     use crate::gameplay::Game;
     use crate::map::load_maps_from_str;
     use std::time::{Duration, Instant};
@@ -144,11 +145,14 @@ mod tests {
         game.handle_input_char('d');
         tick(&mut game, 2); // x = 6, then 7
         assert_eq!(game.rewards.len(), 0, "the number was eaten");
+        // It aged five ticks while it lay there, so it is worth less than the run.
+        let worth = 7 - (5 / REWARD_DECAY_TICKS) as i32;
         assert_eq!(
-            game.score, 75,
-            "seventy for the dots plus the five the number was still worth"
+            game.score,
+            70 + worth,
+            "seventy for the dots plus what the number was still worth"
         );
-        assert_eq!(game.bonus_score, 5);
+        assert_eq!(game.bonus_score, worth);
     }
 
     #[test]
@@ -156,10 +160,11 @@ mod tests {
         let mut game = corridor_game();
         tick(&mut game, 8); // run of seven ends, the number lies at (7,0)
         game.handle_input_char('a');
-        tick(&mut game, 2); // two ticks: one point gone
+        let decay = REWARD_DECAY_TICKS as usize;
+        tick(&mut game, decay); // one decay: a single point gone
         assert_eq!(game.rewards.len(), 1, "still worth picking up");
         assert_eq!(game.rewards[0].points, 6);
-        tick(&mut game, 11); // the rest of the countdown
+        tick(&mut game, decay * 6); // the rest of the countdown
         assert_eq!(game.rewards.len(), 0, "a number nobody caught is gone");
         assert_eq!(game.score, 70, "only the dots paid");
         assert_eq!(game.bonus_score, 0);
