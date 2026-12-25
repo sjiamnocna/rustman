@@ -38,16 +38,16 @@ name: Uličky
 material: classic
 speedModifier: 1.05
 M---------P----------
--OOO-OOO-OOO-OOO-OOO-
--OOO-OOO-OOO-OOO-OOO-
----------------------
--OOO-OOO-OOO-OOO-OOO-
--OOO-OOO-OOO-OOO-OOO-
+-O-O-OOO-OOO-OOO-OOO-
+-O---OOO-OOO-OOO-OOO-
+----------O----------
+-OOOOOOO-O-O-OOO-OOO-
+-OOO-OOO-O-O-OOO-OOO-
 --------------------M
--OOO-OOO-OOO-OOO-OOO-
--OOO-OOO-OOO-OOO-OOO-
+-OOO-O-O-OOO-OOO--OO-
+-OOO-O-O-OOO-OOO-OOO-
 ---------------------
--OOO-OOO-OOO-OOO-OOO-
+-OOO-OOO-OOO-O-O-OOO-
 -OOO-OOO-OOO---O-OOO-
 M------------O------M
 ---
@@ -57,15 +57,15 @@ dotToken: tokens/logo.bmp
 speedModifier: 1.1
 M---------P---------M
 -OOOO-OOOO-OOOO-OOOO-
--O-------O-O-------O-
--O-------O-O-------O-
--O-------O-O-------O-
+-O-------O---------O-
+-O--OOO----O--OOO--O-
+----OOO--O-O--OOO----
 -O-------O-O-------O-
 ---------------------
 -O-------O-O-------O-
--O-------O-O-------O-
--O-------O-O-------O-
--O-------O-O-------O-
+----OOO--O-O--OOO----
+-O--OOO----O--OOO--O-
+-O-------O---------O-
 -OOOO-OOOO-OOOO-OOOO-
 -M-----------------M-
 ---
@@ -75,12 +75,12 @@ speedModifier: 1.15
 P-------------------M
 ---OOOOOO---OOOOOOOO-
 -------------------O-
--O-OOOOOOOOOOOOOOO-O-
--O-O-------------O-O-
+-O-OOOOOOOOOOOOOOO---
+---O-------------O-O-
 -O-O-OOOOOOOOOOO---O-
-MO-O-O---------O---O-
+MO-O-----------O---O-
 -O-O-OOOO---OOOO---O-
--O-O-------------O-O-
+-O-O-------------O---
 -O-OOOOOOOOOOOOOOO-O-
 -O-----------------O-
 -OOOOOOOOOOOOOOOOOOO-
