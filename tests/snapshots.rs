@@ -27,10 +27,14 @@ fn snapshot_covers_every_baked_level() {
     }
 
     let maps = load_baked_maps().expect("baked maps parse");
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/snapshots");
-    let _ = std::fs::remove_dir_all(&dir);
+    let target = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target");
+    // Render into a scratch dir and only publish it once validated, so a skipped
+    // or failing run cannot destroy the screenshots a previous run exported.
+    let run_dir = target.join("snapshots-run");
+    let dir = target.join("snapshots");
+    let _ = std::fs::remove_dir_all(&run_dir);
 
-    let output = run_snapshot(&dir);
+    let output = run_snapshot(&run_dir);
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     if !output.status.success() && stderr.contains("Unable to find a GPU") {
@@ -43,8 +47,8 @@ fn snapshot_covers_every_baked_level() {
         output.status
     );
 
-    let mut pngs: Vec<PathBuf> = std::fs::read_dir(&dir)
-        .unwrap_or_else(|e| panic!("cannot list {}: {e}", dir.display()))
+    let mut pngs: Vec<PathBuf> = std::fs::read_dir(&run_dir)
+        .unwrap_or_else(|e| panic!("cannot list {}: {e}", run_dir.display()))
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().is_some_and(|x| x == "png"))
         .collect();
@@ -84,9 +88,14 @@ fn snapshot_covers_every_baked_level() {
     }
 
     assert!(
-        dir.join("index.html").is_file(),
+        run_dir.join("index.html").is_file(),
         "gallery index.html missing next to the screenshots"
     );
+
+    // Every image is valid, so replace the previous export with this one.
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::rename(&run_dir, &dir)
+        .unwrap_or_else(|e| panic!("cannot publish {}: {e}", dir.display()));
 }
 
 fn run_snapshot(dir: &Path) -> std::process::Output {
