@@ -1,19 +1,26 @@
-//! `--snapshot [DIR]` — visual test mode: render every level's opening board to PNG.
+//! `--snapshot [DIR]` — visual test mode: play each level a little, then render it.
 //!
-//! Time is paused so fixed ticks cannot move the board between captures; each
-//! level is captured one frame after its board is rebuilt. Monster start cells
-//! come from an unseeded RNG, so images are visually comparable across runs but
-//! not pixel-identical. `tests/snapshots.rs` runs this mode and validates the PNGs.
+//! Every level is fast-forwarded through a short random run (the player steers at
+//! random into open lanes, the monsters chase) so the capture shows a real
+//! mid-game situation: eaten dots, a non-zero score, wandering actors. Time is
+//! paused while capturing so fixed ticks cannot move the board again. Spawn
+//! cells and the run itself use an unseeded RNG, so images differ between runs;
+//! `tests/snapshots.rs` runs this mode and validates the PNGs structurally.
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 use bevy::window::{PrimaryWindow, WindowResolution};
+use rand::RngExt;
+use rustman::gameplay::Game;
 use rustman::map::GameMap;
+use rustman::movement::{ALL_CARDINALS, direction_delta};
 
 use crate::board::rebuild_board;
 use crate::components::BoardEntity;
+use crate::constants::TICK_SECS;
 use crate::layout::compute_tile_for_window;
 use crate::resources::{BoardAssets, BoardLayout, GameRes, PacmanMouthCache, PlayerMotion};
 
@@ -30,6 +37,13 @@ const WARMUP_FRAMES: u8 = 3;
 const SETTLE_FRAMES: u8 = 5;
 /// Bail out instead of hanging when a screenshot never arrives.
 const MAX_WAIT_FRAMES: u32 = 600;
+
+/// Ticks played before each capture: enough for dots to be eaten, the score to
+/// rise and the monsters to spread out; short enough that no level is cleared.
+const SIM_MIN_TICKS: u32 = 14;
+const SIM_MAX_TICKS: u32 = 44;
+/// Chance (in tenths) of taking a new open lane on a given tick.
+const SIM_TURN_TENTHS: u32 = 4;
 
 /// Parse `--snapshot`, `--snapshot=DIR`, or `--snapshot DIR` from argv.
 pub fn dir_from_args() -> Option<PathBuf> {
@@ -116,6 +130,50 @@ fn freeze_time(mut time: ResMut<Time<Virtual>>) {
     time.pause();
 }
 
+/// Fast-forward the level through a short random run, so the capture is a real
+/// mid-game frame (dots eaten, score earned, actors wandering) instead of the
+/// pristine opening board.
+fn simulate_level(game: &mut Game, level: usize) {
+    let mut rng = rand::rng();
+    let ticks = rng.random_range(SIM_MIN_TICKS..=SIM_MAX_TICKS);
+    let mut now = Instant::now();
+    for _ in 0..ticks {
+        // Steer now and then, otherwise the run just hugs one wall.
+        if rng.random_range(0..10) < SIM_TURN_TENTHS {
+            steer_into_open_lane(game, &mut rng);
+        }
+        game.update(now);
+        now += Duration::from_secs_f32(TICK_SECS);
+        if game.bust_paused {
+            // Skip the one-second bust pause: never photograph a frozen death.
+            now += Duration::from_secs(1);
+        }
+        if game.game_over {
+            // Ran out of lives mid-simulation; start the level over and carry on.
+            game.game_over = false;
+            game.lives = 4;
+            game.load_level(level);
+        }
+    }
+}
+
+/// Turn towards a random open neighbour of the player's tile.
+fn steer_into_open_lane(game: &mut Game, rng: &mut impl RngExt) {
+    let (x, y) = (game.player.x, game.player.y);
+    let open: Vec<_> = ALL_CARDINALS
+        .into_iter()
+        .filter(|d| {
+            let (dx, dy) = direction_delta(*d);
+            !game.current_map.is_wall(x + dx, y + dy)
+        })
+        .collect();
+    if open.is_empty() {
+        return;
+    }
+    let dir = open[rng.random_range(0..open.len())];
+    game.player.set_direction(dir);
+}
+
 #[allow(clippy::too_many_arguments)]
 fn drive_snapshots(
     mut commands: Commands,
@@ -158,7 +216,13 @@ fn drive_snapshots(
                 return;
             }
             let level = run.next_level;
+            // Fresh session per level: score, lives and dot counts must reflect
+            // this level alone, not everything simulated before it.
+            let maps = game.0.maps.clone();
+            let disable_monsters = game.0.disable_monsters;
+            game.0 = Game::new(maps, disable_monsters).expect("baked maps are non-empty");
             game.0.load_level(level);
+            simulate_level(&mut game.0, level);
             if let Ok(window) = windows.single() {
                 layout.tile = compute_tile_for_window(
                     window,
