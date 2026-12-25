@@ -2,7 +2,7 @@
   "name": "rustman",
   "private": true,
   "version": "0.1.0",
-  "description": "Single source of truth for build/run/test commands. The Makefile, VSCode tasks and Zed tasks all delegate to these bun scripts.",
+  "description": "Single source of truth for build/run/test commands. VSCode tasks and Zed tasks run these bun scripts.",
   "scripts": {
     "build": "cargo build",
     "release": "cargo build --release",

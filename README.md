@@ -23,11 +23,11 @@ Optional flags: `--no-monsters` · `--map path/to/maps.txt`
 - Linux deps: `pkg-config libx11-dev libwayland-dev libxkbcommon-dev libudev-dev`
 
 ```bash
-make run-release
+bun run run-release
 # or: cargo run --release
 ```
 
-Useful: `make test` · `make qa` · `make run ARGS='--no-monsters'`
+Useful: `bun run test` · `bun run qa` · `bun run run -- --no-monsters`
 
 ## Maps & tokens
 

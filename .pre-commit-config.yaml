@@ -1,5 +1,5 @@
-# Local git hooks: install with `pre-commit install` (or `make precommit-install`).
-# Run all hooks: `pre-commit run --all-files` (or `make precommit`).
+# Local git hooks: install with `bun run precommit-install`.
+# Run all hooks: `bun run precommit`.
 
 default_language_version:
   python: python3
