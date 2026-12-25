@@ -2,7 +2,7 @@ name: JANČA 2026
 material: classic
 dotToken: tokens/quizdo.svg
 speedModifier: 0.85
--P--O--------------M-
+-P-----------------M-
 ---O--O--O-O-O-O--O--
 ---O-O---OO---O--O-O-
 ---O-O-O-O-O-OOO-O-O-
@@ -13,8 +13,8 @@ M--------------------
 -----O-O-O---O-O-----
 ----O--O-O--O--OOO---
 ---O---O-O-O---O-O---
----OOO---O-OOO-------
--M-------O----O----M-
+---OOO-----OOO-------
+-M-----------------M-
 ---
 name: Dvojitý okruh
 material: bricks
