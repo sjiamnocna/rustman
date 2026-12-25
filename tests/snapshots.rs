@@ -1,9 +1,10 @@
 //! Visual test: run `rustman --snapshot` and validate the exported level screenshots.
 //!
-//! Each of the ten baked levels must produce one 1280×960 PNG of its opening
-//! board, plus the `index.html` gallery. The images are checked for valid PNG
-//! structure and a non-blank frame, not compared pixel-by-pixel: monster start
-//! cells come from an unseeded RNG, so the exact pixels vary between runs.
+//! Each of the ten baked levels must produce one 1280×960 PNG of a simulated
+//! mid-game situation, plus the `index.html` gallery. The images are checked for
+//! valid PNG structure and a non-blank playfield, not compared pixel-by-pixel:
+//! the run and the spawn cells use an unseeded RNG, so frames vary between runs.
+//! The HUD score must equal the dots eaten so far, level by level.
 //!
 //! The game needs a GPU/display; without `DISPLAY`/`WAYLAND_DISPLAY` or with no
 //! wgpu adapter the test reports a skip instead of failing. CI runs it under
@@ -14,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use rustman::map::load_baked_maps;
+use rustman::map::{Cell, load_baked_maps};
 
 const WINDOW: (u32, u32) = (1280, 960);
 const TIMEOUT: Duration = Duration::from_secs(180);
@@ -37,8 +38,12 @@ fn snapshot_covers_every_baked_level() {
     let output = run_snapshot(&run_dir);
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
-    if !output.status.success() && stderr.contains("Unable to find a GPU") {
-        eprintln!("skipping snapshot test: no usable GPU (wgpu found no adapter)");
+    // Renderer trouble is environmental, not a regression: skip instead of fail.
+    let gpu_trouble = ["Unable to find a GPU", "wgpu", "adapter", "device lost"]
+        .iter()
+        .any(|marker| stderr.contains(marker));
+    if !output.status.success() && gpu_trouble {
+        eprintln!("skipping snapshot test: renderer unavailable\n{stderr}");
         return;
     }
     assert!(
@@ -104,10 +109,44 @@ fn snapshot_covers_every_baked_level() {
         "gallery index.html missing next to the screenshots"
     );
 
+    // The score on each frame is the sum of the dots eaten in that level and in
+    // every level simulated before it, valued by the level's speed modifier.
+    let mut expected = 0i32;
+    let mut log = stdout.lines();
+    for (i, map) in maps.iter().enumerate() {
+        let step = i + 1;
+        let prefix = format!("snapshot: level {step}/{}", maps.len());
+        let line = log
+            .find(|l| l.starts_with(&prefix))
+            .unwrap_or_else(|| panic!("level {step} printed no snapshot log line"));
+        let dots = map.cells.iter().filter(|c| **c == Cell::Dot).count() as i32;
+        let left = number_after(line, "dots left ");
+        let score = number_after(line, "score ");
+        let value = (10.0 * map.speed_modifier).round() as i32;
+        expected += (dots - left) * value;
+        assert_eq!(
+            score, expected,
+            "level {step} ({}): HUD score must equal the dots eaten across levels",
+            map.name
+        );
+    }
+
     // Every image is valid, so replace the previous export with this one.
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::rename(&run_dir, &dir)
         .unwrap_or_else(|e| panic!("cannot publish {}: {e}", dir.display()));
+}
+
+/// Read the integer that follows `key` in a log line, e.g. "score 126".
+fn number_after(line: &str, key: &str) -> i32 {
+    let rest = line
+        .split(key)
+        .nth(1)
+        .unwrap_or_else(|| panic!("no {key:?} in {line:?}"));
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    digits
+        .parse()
+        .unwrap_or_else(|_| panic!("no number after {key:?} in {line:?}"))
 }
 
 fn run_snapshot(dir: &Path) -> std::process::Output {

@@ -133,14 +133,21 @@ fn freeze_time(mut time: ResMut<Time<Virtual>>) {
 /// Fast-forward the level through a short random run, so the capture is a real
 /// mid-game frame (dots eaten, score earned, actors wandering) instead of the
 /// pristine opening board.
+///
+/// The run may lose lives but must never hit game over: that would reload the
+/// level and reset its dots, and then the HUD score would no longer equal the
+/// dots eaten across the levels played so far.
 fn simulate_level(game: &mut Game, level: usize) {
+    let _ = level;
+    let shown_lives = game.lives;
     let mut rng = rand::rng();
     let ticks = rng.random_range(SIM_MIN_TICKS..=SIM_MAX_TICKS);
     let mut now = Instant::now();
+    game.lives = 99;
     for _ in 0..ticks {
         // Steer now and then, otherwise the run just hugs one wall.
         if rng.random_range(0..10) < SIM_TURN_TENTHS {
-            steer_into_open_lane(game, &mut rng);
+            steer_away_from_monsters(game, &mut rng);
         }
         game.update(now);
         now += Duration::from_secs_f32(TICK_SECS);
@@ -148,33 +155,49 @@ fn simulate_level(game: &mut Game, level: usize) {
             // Skip the one-second bust pause: never photograph a frozen death.
             now += Duration::from_secs(1);
         }
-        if game.game_over {
-            // Ran out of lives mid-simulation; start the level over and carry on.
-            game.game_over = false;
-            game.lives = 4;
-            game.load_level(level);
-        }
     }
+    // Settle a respawn that was still pending when the ticks ran out.
+    if game.bust_paused || game.life_lost {
+        now += Duration::from_secs(1);
+        game.update(now);
+    }
+    let lost = 99 - game.lives;
+    game.lives = (shown_lives - lost).clamp(1, shown_lives);
 }
 
-/// Turn towards a random open neighbour of the player's tile.
-fn steer_into_open_lane(game: &mut Game, rng: &mut impl RngExt) {
+/// Turn into the open neighbour that keeps the most distance from the monsters,
+/// breaking ties at random. Looks like a player fleeing, and keeps the run alive.
+fn steer_away_from_monsters(game: &mut Game, rng: &mut impl RngExt) {
     let (x, y) = (game.player.x, game.player.y);
-    let open: Vec<_> = ALL_CARDINALS
-        .into_iter()
-        .filter(|d| {
-            let (dx, dy) = direction_delta(*d);
-            !game.current_map.is_wall(x + dx, y + dy)
-        })
-        .collect();
-    if open.is_empty() {
+    let mut best: Vec<_> = Vec::new();
+    let mut best_dist = i32::MIN;
+    for dir in ALL_CARDINALS {
+        let (dx, dy) = direction_delta(dir);
+        let (nx, ny) = (x + dx, y + dy);
+        if game.current_map.is_wall(nx, ny) {
+            continue;
+        }
+        let dist = game
+            .monsters
+            .iter()
+            .map(|m| (m.x - nx).abs() + (m.y - ny).abs())
+            .min()
+            .unwrap_or(i32::MAX);
+        if dist > best_dist {
+            best_dist = dist;
+            best.clear();
+        }
+        if dist == best_dist {
+            best.push(dir);
+        }
+    }
+    if best.is_empty() {
         return;
     }
-    let dir = open[rng.random_range(0..open.len())];
+    let dir = best[rng.random_range(0..best.len())];
     game.player.set_direction(dir);
 }
 
-#[allow(clippy::too_many_arguments)]
 fn drive_snapshots(
     mut commands: Commands,
     mut run: ResMut<SnapshotRun>,
@@ -216,11 +239,8 @@ fn drive_snapshots(
                 return;
             }
             let level = run.next_level;
-            // Fresh session per level: score, lives and dot counts must reflect
-            // this level alone, not everything simulated before it.
-            let maps = game.0.maps.clone();
-            let disable_monsters = game.0.disable_monsters;
-            game.0 = Game::new(maps, disable_monsters).expect("baked maps are non-empty");
+            // One continuous session across levels: the score is the sum of the
+            // dots eaten in every level played so far, exactly like a real run.
             game.0.load_level(level);
             simulate_level(&mut game.0, level);
             if let Ok(window) = windows.single() {
@@ -253,7 +273,14 @@ fn drive_snapshots(
             }
             let level = run.next_level;
             let path = run.dir.join(format!("level-{:02}.png", level + 1));
-            println!("snapshot: level {} -> {}", level + 1, path.display());
+            println!(
+                "snapshot: level {}/{} -> {} (score {}, dots left {})",
+                level + 1,
+                game.0.maps.len(),
+                path.display(),
+                game.0.score,
+                game.0.current_map.dots_remaining
+            );
             run.written.push(path.clone());
             commands
                 .spawn(Screenshot::primary_window())
