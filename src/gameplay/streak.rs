@@ -10,6 +10,9 @@ use super::game::Game;
 /// Shortest run that pays out ("more than five dots in a row").
 pub const STREAK_MIN: usize = 6;
 
+/// One point is taken off a lying number every this many ticks.
+pub const REWARD_DECAY_TICKS: u32 = 2;
+
 /// A run that just ended; the render layer turns it into a glowing trail.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FinishedStreak {
@@ -18,11 +21,16 @@ pub struct FinishedStreak {
 }
 
 /// The number left on the trail; stepping on it banks `points`.
+///
+/// It counts down while it lies there: one point every [`REWARD_DECAY_TICKS`]
+/// ticks. A number that reaches zero disappears without paying anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StreakReward {
     pub x: i32,
     pub y: i32,
     pub points: i32,
+    /// Ticks since the run dropped it.
+    pub age: u32,
 }
 
 impl Game {
@@ -43,7 +51,28 @@ impl Game {
         let points = cells.len() as i32;
         let (x, y) = *cells.last().expect("a finished streak has a last cell");
         self.finished_streaks.push(FinishedStreak { cells, points });
-        self.rewards.push(StreakReward { x, y, points });
+        self.rewards.push(StreakReward {
+            x,
+            y,
+            points,
+            age: 0,
+        });
+    }
+
+    /// Age the lying numbers: every other tick costs a point, and a number that
+    /// runs out of points is gone for good.
+    pub(crate) fn age_rewards(&mut self) {
+        let mut kept = Vec::with_capacity(self.rewards.len());
+        for mut reward in self.rewards.drain(..) {
+            reward.age += 1;
+            if reward.age % REWARD_DECAY_TICKS == 0 {
+                reward.points -= 1;
+            }
+            if reward.points > 0 {
+                kept.push(reward);
+            }
+        }
+        self.rewards = kept;
     }
 
     /// Bank a number the player is standing on.
@@ -116,10 +145,24 @@ mod tests {
         tick(&mut game, 2); // x = 6, then 7
         assert_eq!(game.rewards.len(), 0, "the number was eaten");
         assert_eq!(
-            game.score, 77,
-            "seventy for the dots plus seven for the run"
+            game.score, 75,
+            "seventy for the dots plus the five the number was still worth"
         );
-        assert_eq!(game.bonus_score, 7);
+        assert_eq!(game.bonus_score, 5);
+    }
+
+    #[test]
+    fn an_uncatched_number_counts_down_and_vanishes() {
+        let mut game = corridor_game();
+        tick(&mut game, 8); // run of seven ends, the number lies at (7,0)
+        game.handle_input_char('a');
+        tick(&mut game, 2); // two ticks: one point gone
+        assert_eq!(game.rewards.len(), 1, "still worth picking up");
+        assert_eq!(game.rewards[0].points, 6);
+        tick(&mut game, 11); // the rest of the countdown
+        assert_eq!(game.rewards.len(), 0, "a number nobody caught is gone");
+        assert_eq!(game.score, 70, "only the dots paid");
+        assert_eq!(game.bonus_score, 0);
     }
 
     #[test]

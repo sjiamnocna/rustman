@@ -131,20 +131,35 @@ pub fn animate_streak_trails(
     }
 }
 
-/// Remove numbers the player already ate (the game drops them from `rewards`).
+/// Follow the lying numbers: the label tracks the points they are still worth,
+/// and a number the player ate — or one that counted down to nothing — goes away.
 pub fn sync_streak_numbers(
     mut commands: Commands,
     game: Res<GameRes>,
     numbers: Query<(Entity, &StreakNumber)>,
+    children: Query<&Children>,
+    mut labels: Query<&mut Text2d>,
 ) {
     for (entity, number) in &numbers {
-        let still_there = game
+        let Some(reward) = game
             .0
             .rewards
             .iter()
-            .any(|r| r.x == number.x && r.y == number.y);
-        if !still_there {
+            .find(|r| r.x == number.x && r.y == number.y)
+        else {
             commands.entity(entity).despawn();
+            continue;
+        };
+        let label = reward.points.to_string();
+        let Ok(kids) = children.get(entity) else {
+            continue;
+        };
+        for child in kids.iter() {
+            if let Ok(mut text) = labels.get_mut(child)
+                && text.0 != label
+            {
+                text.0 = label.clone();
+            }
         }
     }
 }

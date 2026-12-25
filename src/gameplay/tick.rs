@@ -46,6 +46,7 @@ impl Game {
         // swallowed by the player before it has appeared on the board.
         self.collect_reward();
         self.track_streak(self.dot_eaten);
+        self.age_rewards();
 
         let px = self.player.x;
         let py = self.player.y;
