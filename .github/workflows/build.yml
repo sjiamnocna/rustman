@@ -94,7 +94,7 @@ jobs:
   # Single runner: parallel macOS jobs often get Cancelled on free GitHub plans.
   build-macos:
     name: macOS (Apple Silicon + Intel)
-    runs-on: macos-14
+    runs-on: macos-latest
     # Optional: must not block Linux-first latest release.
     continue-on-error: true
     # Bounded so a hung Mac build fails fast instead of stalling the run for 6h;

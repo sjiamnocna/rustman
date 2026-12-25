@@ -125,7 +125,7 @@ jobs:
     name: macOS (Apple Silicon + Intel)
     needs: ensure-main
     if: needs.ensure-main.outputs.should_build == 'true'
-    runs-on: macos-14
+    runs-on: macos-latest
     continue-on-error: true
     # Bounded so a hung Mac build fails fast instead of stalling the run for 6h;
     # the publish job below ships Linux/Windows assets even if this times out.
