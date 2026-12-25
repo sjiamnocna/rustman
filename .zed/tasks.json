@@ -48,6 +48,22 @@
     "hide": "on_success"
   },
   {
+    "label": "Snapshots",
+    "command": "bun",
+    "args": ["run", "snapshots"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "never"
+  },
+  {
+    "label": "Snapshots Test",
+    "command": "bun",
+    "args": ["run", "snapshots:test"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "on_success"
+  },
+  {
     "label": "Check",
     "command": "bun",
     "args": ["run", "check"],

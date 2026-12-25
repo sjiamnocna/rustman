@@ -10,6 +10,8 @@
     "run-release": "cargo run --release --",
     "test": "cargo test",
     "test-release": "cargo test --release",
+    "snapshots": "cargo run -- --snapshot target/snapshots",
+    "snapshots:test": "cargo test --test snapshots",
     "check": "cargo check",
     "clippy": "cargo clippy --all-targets -- -D warnings",
     "fmt": "cargo fmt --all",

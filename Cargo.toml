@@ -28,6 +28,8 @@ bevy = { version = "0.20", default-features = false, features = [
     "bevy_mesh",
     "bevy_shader",
     "bevy_camera",
+    # PNG encoding for `--snapshot` screenshots and the visual test.
+    "png",
 ] }
 rand = "0.10"
 thiserror = "2"
@@ -35,6 +37,8 @@ thiserror = "2"
 [dev-dependencies]
 # Test-only: assert the embedded font in `fonts/` really has Czech glyphs.
 ttf-parser = "0.25"
+# Test-only: decode the PNGs written by the `--snapshot` visual test.
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [build-dependencies]
 # Same map parser/validator as the game — build fails if maps are unplayable.

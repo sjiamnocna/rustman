@@ -64,6 +64,29 @@
       "problemMatcher": ["$rustc"]
     },
     {
+      "label": "Snapshots",
+      "type": "shell",
+      "command": "bun run snapshots",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Snapshots Test",
+      "type": "shell",
+      "command": "bun run snapshots:test",
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "Check",
       "type": "shell",
       "command": "bun run check",

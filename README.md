@@ -29,6 +29,10 @@ bun run run-release
 
 Useful: `bun run test` · `bun run qa` · `bun run run -- --no-monsters`
 
+## Level snapshots
+
+`bun run snapshots` renders every level's opening board to `target/snapshots/level-NN.png` and writes an `index.html` gallery next to them. `bun run snapshots:test` re-runs that export and asserts all ten images are valid, correctly sized and non-blank. Both need a GPU/display; the test skips when none is available (CI runs it under `xvfb-run` with software Vulkan).
+
 ## Maps & tokens
 
 - Levels: `maps/maps.txt` (`---` between levels)
