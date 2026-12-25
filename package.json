@@ -2,9 +2,24 @@
   "name": "rustman",
   "private": true,
   "version": "0.1.0",
-  "description": "Bun task scripts for the VSCode tasks (replacing the Makefile run/build targets).",
+  "description": "Single source of truth for build/run/test commands. The Makefile, VSCode tasks and Zed tasks all delegate to these bun scripts.",
   "scripts": {
-    "build": "cargo build --release",
-    "run": "bun scripts/run.ts"
+    "build": "cargo build",
+    "release": "cargo build --release",
+    "run": "cargo run --",
+    "run-release": "cargo run --release --",
+    "test": "cargo test",
+    "test-release": "cargo test --release",
+    "check": "cargo check",
+    "clippy": "cargo clippy --all-targets -- -D warnings",
+    "fmt": "cargo fmt --all",
+    "fmt-check": "cargo fmt --all -- --check",
+    "qa": "bun run fmt-check && bun run clippy && bun run test",
+    "precommit-install": "pre-commit install",
+    "precommit": "pre-commit run --all-files",
+    "clean": "cargo clean",
+    "doc": "cargo doc --no-deps",
+    "watch": "cargo-watch -x check -x test",
+    "tag-release": "git tag -a \"v$VER\" -m \"Release v$VER\" && git push origin \"v$VER\""
   }
 }

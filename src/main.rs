@@ -24,13 +24,13 @@ use font::load_game_font;
 use layout::update_board_layout;
 use maps_cli::load_game_maps;
 use resources::{
-    BoardAssets, BoardLayout, BrickPanelAssets, GameRes, HudTextCache, LevelPauseTicks,
-    PacmanMouthCache, PlayerMotion, ScoreboardFlow, ScoreboardTextCache,
+    BoardAssets, BoardLayout, BrickPanelAssets, GameRes, HudStyleCache, HudTextCache,
+    LevelPauseTicks, PacmanMouthCache, PlayerMotion, ScoreboardFlow, ScoreboardTextCache,
 };
 use systems::{
     blink_monster_mouths, game_fixed_tick, interpolate_player, keyboard_input, spawn_camera,
     spawn_status_hud, sync_dynamic_sprites, sync_scoreboard_ui, sync_static_tiles,
-    update_pacman_mouth, update_status_hud,
+    sync_status_hud_style, update_pacman_mouth, update_status_hud,
 };
 
 fn main() {
@@ -68,6 +68,7 @@ fn main() {
         .insert_resource(BrickPanelAssets::default())
         .insert_resource(PacmanMouthCache::default())
         .insert_resource(HudTextCache::default())
+        .insert_resource(HudStyleCache::default())
         .insert_resource(BoardAssets::default())
         .insert_resource(Time::<Fixed>::from_seconds(TICK_SECS as f64))
         .add_systems(
@@ -88,6 +89,7 @@ fn main() {
                 update_pacman_mouth.after(interpolate_player),
                 blink_monster_mouths.after(update_pacman_mouth),
                 update_status_hud.after(update_board_layout),
+                sync_status_hud_style.after(update_board_layout),
                 sync_scoreboard_ui.after(update_board_layout),
             ),
         )

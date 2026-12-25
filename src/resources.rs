@@ -50,6 +50,16 @@ pub struct PacmanMouthCache {
 #[derive(Resource, Default)]
 pub struct HudTextCache(pub String);
 
+/// Last level index the status-bar colors were painted for (`usize::MAX` = never).
+#[derive(Resource)]
+pub struct HudStyleCache(pub usize);
+
+impl Default for HudStyleCache {
+    fn default() -> Self {
+        Self(usize::MAX)
+    }
+}
+
 /// Mesh/material/image handles owned by the current board; removed on rebuild.
 #[derive(Resource, Default)]
 pub struct BoardAssets {

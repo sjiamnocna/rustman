@@ -4,12 +4,12 @@ use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 use rustman::map::GameMap;
 
-use crate::constants::{HUD_TOP_RESERVE, REF_TILE};
+use crate::constants::{HUD_HEIGHT, REF_TILE};
 use crate::resources::{BoardLayout, GameRes};
 
 pub fn compute_tile_for_window(window: &Window, map_w: usize, map_h: usize) -> f32 {
     let vw = window.resolution.width().max(1.0);
-    let vh = (window.resolution.height() - HUD_TOP_RESERVE).max(64.0);
+    let vh = (window.resolution.height() - HUD_HEIGHT).max(64.0);
     let wf = map_w as f32;
     let hf = map_h as f32;
     (vw / wf).min(vh / hf).max(2.0)

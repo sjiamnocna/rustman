@@ -11,8 +11,8 @@ pub mod settings {
 pub const REF_TILE: f32 = 20.0;
 /// Grid simulation step (seconds).
 pub const TICK_SECS: f32 = 0.25;
-/// Small top margin when fitting the maze; the status bar is UI overlay.
-pub const HUD_TOP_RESERVE: f32 = 16.0;
+/// Fixed height (px) of the top status bar; the playfield is fitted below it.
+pub const HUD_HEIGHT: f32 = 44.0;
 
 pub const PACMAN_MESH_RADIUS: f32 = REF_TILE * 0.35;
 pub const PACMAN_MOUTH_SWING_RAD: f32 = 22.0 * (PI / 180.0);

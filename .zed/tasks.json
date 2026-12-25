@@ -1,0 +1,114 @@
+[
+  {
+    "label": "Run",
+    "command": "bun",
+    "args": ["run", "run"],
+    "use_new_terminal": true,
+    "allow_concurrent": false,
+    "hide": "never"
+  },
+  {
+    "label": "Run Release",
+    "command": "bun",
+    "args": ["run", "run-release"],
+    "use_new_terminal": true,
+    "allow_concurrent": false,
+    "hide": "never"
+  },
+  {
+    "label": "Build",
+    "command": "bun",
+    "args": ["run", "build"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "on_success"
+  },
+  {
+    "label": "Release",
+    "command": "bun",
+    "args": ["run", "release"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "on_success"
+  },
+  {
+    "label": "Test",
+    "command": "bun",
+    "args": ["run", "test"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "on_success"
+  },
+  {
+    "label": "Test Release",
+    "command": "bun",
+    "args": ["run", "test-release"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "on_success"
+  },
+  {
+    "label": "Check",
+    "command": "bun",
+    "args": ["run", "check"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "on_success"
+  },
+  {
+    "label": "Clippy",
+    "command": "bun",
+    "args": ["run", "clippy"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "on_success"
+  },
+  {
+    "label": "Format",
+    "command": "bun",
+    "args": ["run", "fmt"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "on_success"
+  },
+  {
+    "label": "Format Check",
+    "command": "bun",
+    "args": ["run", "fmt-check"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "on_success"
+  },
+  {
+    "label": "QA",
+    "command": "bun",
+    "args": ["run", "qa"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "on_success"
+  },
+  {
+    "label": "Doc",
+    "command": "bun",
+    "args": ["run", "doc"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "on_success"
+  },
+  {
+    "label": "Watch",
+    "command": "bun",
+    "args": ["run", "watch"],
+    "use_new_terminal": true,
+    "allow_concurrent": false,
+    "hide": "never"
+  },
+  {
+    "label": "Clean",
+    "command": "bun",
+    "args": ["run", "clean"],
+    "use_new_terminal": false,
+    "allow_concurrent": false,
+    "hide": "on_success"
+  }
+]

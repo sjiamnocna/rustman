@@ -1,12 +1,21 @@
 use bevy::prelude::*;
 use bevy::ui::widget::Text as UiText;
 use rustman::gameplay::Game;
+use rustman::wall_materials::{contrasting_text_gray, dominant_pattern_color};
 
 use crate::components::GameStatusBar;
+use crate::constants::HUD_HEIGHT;
 use crate::font::GameFont;
-use crate::resources::{GameRes, HudTextCache, StatusHudRoot};
+use crate::resources::{GameRes, HudStyleCache, HudTextCache, StatusHudRoot};
 
-pub fn spawn_status_hud(mut commands: Commands, font: Res<GameFont>) {
+/// Solid bar background for a level: the most common color of its wall pattern.
+pub fn status_bar_colors(material_key: &str) -> (Color, Color) {
+    let bg = dominant_pattern_color(material_key);
+    (bg, contrasting_text_gray(bg))
+}
+
+pub fn spawn_status_hud(mut commands: Commands, font: Res<GameFont>, game: Res<GameRes>) {
+    let (bg, fg) = status_bar_colors(&game.0.current_map.material);
     let e = commands
         .spawn((
             GameStatusBar,
@@ -15,24 +24,41 @@ pub fn spawn_status_hud(mut commands: Commands, font: Res<GameFont>) {
                 top: Val::Px(0.0),
                 left: Val::Px(0.0),
                 width: Val::Percent(100.0),
-                min_height: Val::Px(44.0),
-                padding: UiRect::axes(Val::Px(12.0), Val::Px(10.0)),
+                height: Val::Px(HUD_HEIGHT),
+                padding: UiRect::axes(Val::Px(12.0), Val::Px(0.0)),
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
                 flex_direction: FlexDirection::Row,
                 ..default()
             },
-            BackgroundColor(Color::srgba(0.05, 0.06, 0.12, 0.92)),
+            BackgroundColor(bg),
             UiText::new(""),
             TextFont {
                 font: FontSource::Handle(font.0.clone()),
                 font_size: FontSize::Px(17.0),
                 ..default()
             },
-            TextColor(Color::srgb(0.94, 0.94, 0.98)),
+            TextColor(fg),
         ))
         .id();
     commands.insert_resource(StatusHudRoot(e));
+}
+
+/// Repaint the bar when the level (and thus its pattern color) changes.
+pub fn sync_status_hud_style(
+    game: Res<GameRes>,
+    mut cache: ResMut<HudStyleCache>,
+    mut q: Query<(&mut BackgroundColor, &mut TextColor), With<GameStatusBar>>,
+) {
+    if cache.0 == game.0.current_level {
+        return;
+    }
+    cache.0 = game.0.current_level;
+    let (bg, fg) = status_bar_colors(&game.0.current_map.material);
+    for (mut bg_c, mut fg_c) in &mut q {
+        *bg_c = BackgroundColor(bg);
+        *fg_c = TextColor(fg);
+    }
 }
 
 pub fn format_status_hud(game: &Game) -> String {
