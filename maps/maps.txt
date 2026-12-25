@@ -90,15 +90,15 @@ name: Čtverce
 material: classic
 speedModifier: 1.2
 P-------------------M
----------------------
---OOO----------OOO---
----OO----------OO----
---OOO----------OOO---
+---------OO----------
+--OOO-O--------OOO---
+---OO-O------OOOO----
+--OOO---------OOOO---
 ---------------------
 ---------OOO---------
 ---------------------
---OOO----------OOO---
----OO----------OO----
+--OOO-OO-------OOO---
+---OO-------OO-OO----
 --OOO----------OOO---
 ---------------------
 M-------------------M
@@ -109,15 +109,15 @@ dotToken: tokens/star.tok
 speedModifier: 1.25
 P-------------------M
 -OOOO-----------OOOO-
--OOOO-----------OOOO-
--OOOO-----------OOOO-
+-OOOOO---------OOOOO-
+-OOOOO---------OOOOO-
 -OOOO---OO-OO---OOOO-
 --------O---O--------
----------------------
+------OO-----OO------
 --------O---O--------
 -OOOO---OO-OO---OOOO-
 -OOOO-----------OOOO-
--OOOO-----------OOOO-
+-OOOO-OO-----OO-OOOO-
 -OOOO-----------OOOO-
 M---------M----------
 ---
@@ -125,17 +125,17 @@ name: Vlny
 material: purpledots
 speedModifier: 1.3
 M---------P----------
----OOO---OOO---OOO---
+--------OOOOOO-OOOOOO
 ---------------------
--OOO-----OOO---OOO---
+-OOOOO-OOOOOO--------
 ---------------------
----OOO---OOO---OOO---
--------------------M
--OOO-----OOO---OOO---
+--------OOOOOOOO-OOOO
+-------------------M-
+-OOO-OOOOOO----------
 ---------------------
----OOO---OOO---OOO---
+--------OOO-OOOOOOOOO
 ---------------------
--OOO-----OOO---OOO---
+-OOOOOOOO-OOOO-------
 ----------M---------M
 ---
 name: Had
@@ -144,15 +144,15 @@ dotToken: tokens/quizdo.svg
 speedModifier: 1.35
 P-------------------M
 ---------------------
--OOOOOOOOOOOOOOOOOOO-
+-OOOOOOOOO-OOOOOOOOO-
 -------------------O-
+---------------------
 -------------------O-
--------------------O-
--OOOOOOOOOOOOOOOOOOO-
+-OOOOOOOOO-OOOOOOOOO-
 -O-------------------
+---------------------
 -O-------------------
--O-------------------
--OOOOOOOOOOOOOOOOOOO-
+-OOOOOOOOO-OOOOOOOOO-
 ---------------------
 M---------M---------M
 ---
@@ -164,12 +164,12 @@ P-------------------M
 --OOO----OOO----OOO--
 --OOO----OOO----OOO--
 --OOO----OOO----OOO--
--OOOOOOOOOOOOOOOOOOO-
+-OOOOO-OOOOOOO-OOOOO-
 ---------------------
 ---------------------
 ---------------------
--OOOOOOOOOOOOOOOOOOO-
+-OOOO-OOOOOOOOO-OOOO-
 ---------------------
-----OOOOOOOOOOOOO----
+----OOOO-OOO-OOOO----
 ---------------------
 M-------------------M
