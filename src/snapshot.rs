@@ -24,9 +24,10 @@ pub const WINDOW_SIZE: (u32, u32) = (1280, 960);
 
 /// Frames rendered before the first capture, to let pipelines and fonts settle.
 const WARMUP_FRAMES: u8 = 3;
-/// Frames between rebuilding a board and capturing it. Bevy's first `Mesh2d`
-/// frame can be empty while the pipeline compiles, so let it draw once first.
-const SETTLE_FRAMES: u8 = 2;
+/// Frames between rebuilding a board and capturing it. The first frames after a
+/// rebuild can still be missing textured tiles (their materials and textures are
+/// prepared a frame or two behind the plain sprite pipeline), so give them time.
+const SETTLE_FRAMES: u8 = 5;
 /// Bail out instead of hanging when a screenshot never arrives.
 const MAX_WAIT_FRAMES: u32 = 600;
 

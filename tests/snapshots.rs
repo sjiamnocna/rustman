@@ -9,7 +9,7 @@
 //! wgpu adapter the test reports a skip instead of failing. CI runs it under
 //! `xvfb-run` with mesa's software Vulkan driver, so there it is real.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -74,16 +74,28 @@ fn snapshot_covers_every_baked_level() {
             "level {step} screenshot has unexpected size"
         );
         let rgb = img.to_rgb8();
-        let (w, h) = (rgb.width() as usize, rgb.height() as usize);
-        let distinct: HashSet<[u8; 3]> = (0..w * h)
-            .step_by(101)
-            .map(|i| rgb.get_pixel((i % w) as u32, (i / w) as u32).0)
-            .collect();
+        // Only the playfield counts: the HUD strip alone would make an empty
+        // board look "varied" because of its text.
+        let (w, h) = (rgb.width(), rgb.height());
+        let mut colours: HashMap<[u8; 3], usize> = HashMap::new();
+        let mut sampled = 0usize;
+        for y in (60..h - 8).step_by(3) {
+            for x in (0..w).step_by(3) {
+                *colours.entry(rgb.get_pixel(x, y).0).or_default() += 1;
+                sampled += 1;
+            }
+        }
         assert!(
-            distinct.len() > 8,
-            "level {step} ({}) looks blank: only {} distinct colors",
+            colours.len() > 6,
+            "level {step} ({}) board looks blank: only {} distinct colors",
             map.name,
-            distinct.len()
+            colours.len()
+        );
+        let dominant = colours.values().copied().max().unwrap_or(sampled);
+        assert!(
+            (dominant as f32) < 0.95 * sampled as f32,
+            "level {step} ({}) board is a flat fill: one color covers {dominant}/{sampled}",
+            map.name
         );
     }
 

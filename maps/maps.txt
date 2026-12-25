@@ -2,7 +2,7 @@ name: JANČA 2026
 material: classic
 dotToken: tokens/quizdo.svg
 speedModifier: 0.85
--P-----------------M-
+-P--O--------------M-
 ---O--O--O-O-O-O--O--
 ---O-O---OO---O--O-O-
 ---O-O-O-O-O-OOO-O-O-
@@ -13,16 +13,16 @@ M--------------------
 -----O-O-O---O-O-----
 ----O--O-O--O--OOO---
 ---O---O-O-O---O-O---
----OOO-----OOO-------
--M-----------------M-
+---OOO---O-OOO-------
+-M-------O----O----M-
 ---
 name: Dvojitý okruh
 material: bricks
 dotToken: tokens/star.tok
 speedModifier: 1.0
-P-------------------M
----OOOOOO---OOOOOOOO-
--------------------O-
+P-O-------O---------M
+---OOOOOO-O-OOOOOOOO-
+O------------------O-
 -O-OOOOOO-O-OOOOOO-O-
 -O-O----O--------O-O-
 -O-O-OO-O-O-O-OO---OM
@@ -37,7 +37,7 @@ M-----------O-------M
 name: Uličky
 material: classic
 speedModifier: 1.05
-M---------P----------
+M-O-------P----------
 -O-O-OOO-OOO-OOO-OOO-
 -O---OOO-OOO-OOO-OOO-
 ----------O----------
@@ -49,13 +49,13 @@ M---------P----------
 ---------------------
 -OOO-OOO-OOO-O-O-OOO-
 -OOO-OOO-OOO---O-OOO-
-M------------O------M
+M---O-----O--O------M
 ---
 name: Osmička
 material: purpledots
 dotToken: tokens/logo.bmp
 speedModifier: 1.1
-M---------P---------M
+M----O----P---------M
 -OOOO-OOOO-OOOO-OOOO-
 -O-------O---------O-
 -O--OOO----O--OOO--O-
@@ -67,14 +67,14 @@ M---------P---------M
 -O--OOO----O--OOO--O-
 -O-------O---------O-
 -OOOO-OOOO-OOOO-OOOO-
--M-----------------M-
+-M-------O-----O---M-
 ---
 name: Spirála
 material: bricks
 speedModifier: 1.15
-P-------------------M
----OOOOOO---OOOOOOOO-
--------------------O-
+P-O-------O---------M
+---OOOOOO-O-OOOOOOOO-
+O------------------O-
 -O-OOOOOOOOOOOOOOO---
 ---O-------------O-O-
 -O-O-OOOOOOOOOOO---O-
@@ -89,7 +89,7 @@ M-------------------M
 name: Čtverce
 material: classic
 speedModifier: 1.2
-P-------------------M
+P-O-----------------M
 ---------OO----------
 --OOO-O--------OOO---
 ---OO-O------OOOO----
@@ -100,15 +100,15 @@ P-------------------M
 --OOO-OO-------OOO---
 ---OO-------OO-OO----
 --OOO----------OOO---
----------------------
-M-------------------M
+----------O----------
+M-O-------O---------M
 ---
 name: Zámek
 material: bricks
 dotToken: tokens/star.tok
 speedModifier: 1.25
-P-------------------M
--OOOO-----------OOOO-
+P----O----O---------M
+-OOOO-----O-----OOOO-
 -OOOOO---------OOOOO-
 -OOOOO---------OOOOO-
 -OOOO---OO-OO---OOOO-
@@ -119,13 +119,13 @@ P-------------------M
 -OOOO-----------OOOO-
 -OOOO-OO-----OO-OOOO-
 -OOOO-----------OOOO-
-M---------M----------
+M----O----M----------
 ---
 name: Vlny
 material: purpledots
 speedModifier: 1.3
-M---------P----------
---------OOOOOO-OOOOOO
+M-O---O---P----------
+------O-OOOOOO-OOOOOO
 ---------------------
 -OOOOO-OOOOOO--------
 ---------------------
@@ -136,14 +136,14 @@ M---------P----------
 --------OOO-OOOOOOOOO
 ---------------------
 -OOOOOOOO-OOOO-------
-----------M---------M
+----------M---O-----M
 ---
 name: Had
 material: classic
 dotToken: tokens/quizdo.svg
 speedModifier: 1.35
-P-------------------M
----------------------
+P-O-------O---------M
+----------O----------
 -OOOOOOOOO-OOOOOOOOO-
 -------------------O-
 ---------------------
@@ -154,13 +154,13 @@ P-------------------M
 -O-------------------
 -OOOOOOOOO-OOOOOOOOO-
 ---------------------
-M---------M---------M
+M-O-------M---------M
 ---
 name: Koruna
 material: bricks
 dotToken: tokens/logo.bmp
 speedModifier: 1.4
-P-------------------M
+P----O--------------M
 --OOO----OOO----OOO--
 --OOO----OOO----OOO--
 --OOO----OOO----OOO--
@@ -171,5 +171,5 @@ P-------------------M
 -OOOO-OOOOOOOOO-OOOO-
 ---------------------
 ----OOOO-OOO-OOOO----
----------------------
-M-------------------M
+----------O----------
+M-O-------O---------M
