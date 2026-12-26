@@ -4,6 +4,9 @@
 //! A streak counts ticks where the player ate a dot; one tick without a dot ends
 //! it. Runs of [`STREAK_MIN`] or more drag a [`StreakReward`] onto the board —
 //! walking over it banks `points` (the run length) on top of the dot score.
+//!
+//! Trail and number carry the same id: the tint only points at the number, so it
+//! ends together with it instead of outliving the reason it was drawn.
 
 use super::game::Game;
 
@@ -18,6 +21,8 @@ pub const REWARD_DECAY_TICKS: u32 = 4;
 pub struct FinishedStreak {
     pub cells: Vec<(i32, i32)>,
     pub points: i32,
+    /// Links the trail to the number it drops, so the trail can end with it.
+    pub id: u32,
 }
 
 /// The number left on the trail; stepping on it banks `points`.
@@ -31,6 +36,8 @@ pub struct StreakReward {
     pub points: i32,
     /// Ticks since the run dropped it.
     pub age: u32,
+    /// The [`FinishedStreak`] that dropped it; the trail under it ends when it does.
+    pub id: u32,
 }
 
 impl Game {
@@ -50,12 +57,16 @@ impl Game {
         }
         let points = cells.len() as i32;
         let (x, y) = *cells.last().expect("a finished streak has a last cell");
-        self.finished_streaks.push(FinishedStreak { cells, points });
+        let id = self.next_streak_id;
+        self.next_streak_id += 1;
+        self.finished_streaks
+            .push(FinishedStreak { cells, points, id });
         self.rewards.push(StreakReward {
             x,
             y,
             points,
             age: 0,
+            id,
         });
     }
 
@@ -131,6 +142,10 @@ mod tests {
         assert_eq!((reward.x, reward.y, reward.points), (7, 0, 7));
         assert_eq!(game.finished_streaks.len(), 1);
         assert_eq!(game.finished_streaks[0].cells.len(), 7);
+        assert_eq!(
+            game.rewards[0].id, game.finished_streaks[0].id,
+            "the trail and its number share an id, so both end together"
+        );
         assert_eq!(game.score, 70, "seven dots at ten points each");
         assert_eq!(game.bonus_score, 0, "the drop pays only once eaten");
     }

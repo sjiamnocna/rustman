@@ -34,6 +34,8 @@ pub struct Game {
     pub finished_streaks: Vec<FinishedStreak>,
     /// Numbers lying on the board, waiting to be eaten.
     pub rewards: Vec<StreakReward>,
+    /// Next id handed to a finished run; the trail and its number share it.
+    pub(crate) next_streak_id: u32,
     /// Points earned from streak numbers, tracked apart from the dot score.
     pub bonus_score: i32,
 }
@@ -64,6 +66,7 @@ impl Game {
             streak_cells: Vec::new(),
             finished_streaks: Vec::new(),
             rewards: Vec::new(),
+            next_streak_id: 0,
             bonus_score: 0,
         };
         g.load_level(0);
