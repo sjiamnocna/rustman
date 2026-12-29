@@ -59,7 +59,7 @@ pub fn spawn_streak_effects(
     let tile = layout.tile;
     let scale = layout_scale(tile);
     let (w, h) = (game.0.current_map.width, game.0.current_map.height);
-    let spawned_at = time.elapsed_secs();
+    let spawned_at = time.elapsed_secs_f64();
     let tint = dot_tint(&game.0.current_map);
 
     let trail_mesh = meshes.add(Rectangle::new(REF_TILE * 0.9, REF_TILE * 0.9));
@@ -132,9 +132,11 @@ pub fn animate_streak_trails(
     mut materials: ResMut<Assets<ColorMaterial>>,
     trails: Query<(Entity, &StreakTrail, &MeshMaterial2d<ColorMaterial>)>,
 ) {
-    let now = time.elapsed_secs();
+    let now = time.elapsed_secs_f64();
     for (entity, trail, material) in &trails {
-        let age = now - trail.spawned_at;
+        // The age is a difference of two absolute clock readings, so it is taken
+        // in f64 and only then narrowed to the f32 the animation math wants.
+        let age = (now - trail.spawned_at) as f32;
         if age >= trail.sweep + trail.drain {
             commands.entity(entity).despawn();
             materials.remove(&material.0);
@@ -162,11 +164,11 @@ pub fn sync_streak_numbers(
     mut labels: Query<&mut Text2d>,
     mut fills: Query<&mut TextColor, With<StreakNumberFill>>,
 ) {
-    let now = time.elapsed_secs();
+    let now = time.elapsed_secs_f64();
     for (entity, mut number) in &mut numbers {
         if !number.armed {
             let cells = number.run.cells.len();
-            let swept = swept_cells(cells, now - number.spawned_at, number.sweep);
+            let swept = swept_cells(cells, (now - number.spawned_at) as f32, number.sweep);
             if swept < cells as f32 {
                 relabel(&children, &mut labels, entity, charge_label(swept));
                 continue;

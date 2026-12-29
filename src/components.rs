@@ -35,8 +35,12 @@ pub struct MonsterMouthCell(pub u8);
 /// as it arrives, strikes the number's cell, and then drains back into it.
 #[derive(Component)]
 pub struct StreakTrail {
-    /// `Time::elapsed_secs` when the bolt was spawned.
-    pub spawned_at: f32,
+    /// `Time::elapsed_secs_f64` when the bolt was spawned.
+    ///
+    /// `f64`, not `f32`: this is an absolute clock reading, and `f32` seconds lose
+    /// a millisecond of resolution per hour of uptime, which the bolt would show as
+    /// stepping. Ages are computed in `f64` and only then narrowed.
+    pub spawned_at: f64,
     /// Position in the run: `0` is the first dot eaten.
     pub index: usize,
     /// Cells in the run; the bolt crosses them all.
@@ -55,8 +59,8 @@ pub struct StreakTrail {
 pub struct StreakNumber {
     /// The run it belongs to: the reward is dropped from it when the bolt lands.
     pub run: FinishedStreak,
-    /// `Time::elapsed_secs` when the bolt was spawned, and how long it runs.
-    pub spawned_at: f32,
+    /// `Time::elapsed_secs_f64` when the bolt was spawned, and how long it runs.
+    pub spawned_at: f64,
     pub sweep: f32,
     /// Whether the bolt has landed: the number is on the board from then on.
     pub armed: bool,
