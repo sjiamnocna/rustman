@@ -5,8 +5,9 @@
 //! it. Runs of [`STREAK_MIN`] or more drag a [`StreakReward`] onto the board —
 //! walking over it banks `points` (the run length) on top of the dot score.
 //!
-//! Trail and number carry the same id: the tint only points at the number, so it
-//! ends together with it instead of outliving the reason it was drawn.
+//! The number is not on the board when the run ends: the render layer first plays
+//! its bolt along the run and calls [`Game::drop_reward`] when it lands, so the
+//! countdown only starts once the player can actually see the number.
 
 use super::game::Game;
 
@@ -16,7 +17,8 @@ pub const STREAK_MIN: usize = 6;
 /// One point is taken off a lying number every this many ticks.
 pub const REWARD_DECAY_TICKS: u32 = 4;
 
-/// A run that just ended; the render layer turns it into a glowing trail.
+/// A run that just ended; the render layer turns it into a bolt of light along
+/// its cells and drops the number on the last one when the bolt lands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FinishedStreak {
     pub cells: Vec<(i32, i32)>,
@@ -28,7 +30,8 @@ pub struct FinishedStreak {
 /// The number left on the trail; stepping on it banks `points`.
 ///
 /// It counts down while it lies there: one point every [`REWARD_DECAY_TICKS`]
-/// ticks. A number that reaches zero disappears without paying anything.
+/// ticks. A number that reaches zero disappears without paying anything. Lying
+/// there starts when the render layer drops it, not when the run ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StreakReward {
     pub x: i32,
@@ -56,17 +59,26 @@ impl Game {
             return;
         }
         let points = cells.len() as i32;
-        let (x, y) = *cells.last().expect("a finished streak has a last cell");
         let id = self.next_streak_id;
         self.next_streak_id += 1;
         self.finished_streaks
             .push(FinishedStreak { cells, points, id });
+    }
+
+    /// Put the run's number on the board, starting its countdown.
+    ///
+    /// The render layer calls this once the bolt has crossed the run: the number
+    /// appears — and starts aging — only after the animation has played.
+    pub fn drop_reward(&mut self, run: &FinishedStreak) {
+        let Some(&(x, y)) = run.cells.last() else {
+            return;
+        };
         self.rewards.push(StreakReward {
             x,
             y,
-            points,
+            points: run.points,
             age: 0,
-            id,
+            id: run.id,
         });
     }
 
@@ -119,6 +131,14 @@ mod tests {
         }
     }
 
+    /// What the render layer does once a run's bolt has landed.
+    fn land_bolts(game: &mut Game) {
+        let pending = std::mem::take(&mut game.finished_streaks);
+        for run in &pending {
+            game.drop_reward(run);
+        }
+    }
+
     #[test]
     fn short_runs_earn_nothing() {
         let mut game = corridor_game();
@@ -131,50 +151,66 @@ mod tests {
     }
 
     #[test]
-    fn long_run_drops_the_run_length_on_the_last_dot() {
+    fn the_number_waits_for_its_bolt_to_land() {
         let mut game = corridor_game();
         tick(&mut game, 7); // dots at x = 1..=7
-        assert_eq!(game.rewards.len(), 0, "the run is still going");
+        assert_eq!(game.finished_streaks.len(), 0, "the run is still going");
         tick(&mut game, 1); // stuck against the right wall: no dot, run ends
         assert_eq!(game.streak_cells.len(), 0);
-        assert_eq!(game.rewards.len(), 1);
+        assert_eq!(game.finished_streaks.len(), 1);
+        assert_eq!(
+            game.rewards.len(),
+            0,
+            "the number is not on the board before its bolt has run"
+        );
+
+        let run = game.finished_streaks[0].clone();
+        assert_eq!((run.points, run.cells.len()), (7, 7), "the run length pays");
+        game.drop_reward(&run);
         let reward = game.rewards[0];
         assert_eq!((reward.x, reward.y, reward.points), (7, 0, 7));
-        assert_eq!(game.finished_streaks.len(), 1);
-        assert_eq!(game.finished_streaks[0].cells.len(), 7);
         assert_eq!(
-            game.rewards[0].id, game.finished_streaks[0].id,
-            "the trail and its number share an id, so both end together"
+            (reward.age, reward.id),
+            (0, run.id),
+            "landing starts the countdown and keeps the run's id"
         );
         assert_eq!(game.score, 70, "seven dots at ten points each");
         assert_eq!(game.bonus_score, 0, "the drop pays only once eaten");
     }
 
     #[test]
+    fn a_number_landing_under_the_player_is_eaten_at_once() {
+        let mut game = corridor_game();
+        tick(&mut game, 8); // run ends with the player still on the last dot
+        land_bolts(&mut game);
+        assert_eq!(game.rewards.len(), 1, "the number lands under the player");
+        tick(&mut game, 1);
+        assert_eq!(game.rewards.len(), 0, "the next tick swallows it");
+        assert_eq!(game.bonus_score, 7);
+    }
+
+    #[test]
     fn walking_onto_the_number_banks_the_points() {
         let mut game = corridor_game();
-        tick(&mut game, 8); // run ends, the number drops at (7,0)
+        tick(&mut game, 8); // run ends, the bolt starts
         game.handle_input_char('a');
-        tick(&mut game, 2); // x = 6, then 5
-        assert_eq!(game.rewards.len(), 1, "the number still lies there");
+        tick(&mut game, 1); // step off the last dot, so it is not eaten on landing
+        land_bolts(&mut game); // the number drops at (7,0)
+        assert_eq!(game.rewards.len(), 1, "the number lies there");
         game.handle_input_char('d');
-        tick(&mut game, 2); // x = 6, then 7
+        tick(&mut game, 1); // back onto it
         assert_eq!(game.rewards.len(), 0, "the number was eaten");
-        // It aged five ticks while it lay there, so it is worth less than the run.
-        let worth = 7 - (5 / REWARD_DECAY_TICKS) as i32;
-        assert_eq!(
-            game.score,
-            70 + worth,
-            "seventy for the dots plus what the number was still worth"
-        );
-        assert_eq!(game.bonus_score, worth);
+        assert_eq!(game.score, 70 + 7, "the dots plus the whole run length");
+        assert_eq!(game.bonus_score, 7);
     }
 
     #[test]
     fn an_uncatched_number_counts_down_and_vanishes() {
         let mut game = corridor_game();
-        tick(&mut game, 8); // run of seven ends, the number lies at (7,0)
+        tick(&mut game, 8); // run of seven ends
         game.handle_input_char('a');
+        tick(&mut game, 1); // walk off, so the number can lie there
+        land_bolts(&mut game);
         let decay = REWARD_DECAY_TICKS as usize;
         tick(&mut game, decay); // one decay: a single point gone
         assert_eq!(game.rewards.len(), 1, "still worth picking up");
@@ -195,13 +231,18 @@ mod tests {
         game.handle_input_char('d');
         tick(&mut game, 1);
         assert_eq!(game.streak_cells.len(), 0);
-        assert_eq!(game.rewards.len(), 1, "the old number is untouched");
+        assert_eq!(
+            game.finished_streaks.len(),
+            1,
+            "the finished run is untouched"
+        );
     }
 
     #[test]
     fn loading_a_level_clears_the_run() {
         let mut game = corridor_game();
         tick(&mut game, 8);
+        land_bolts(&mut game);
         assert_eq!(game.rewards.len(), 1);
         game.load_level(0);
         assert_eq!(game.streak_cells.len(), 0);

@@ -7,4 +7,4 @@ mod streak;
 mod tick;
 
 pub use game::Game;
-pub use streak::{FinishedStreak, REWARD_DECAY_TICKS, STREAK_MIN, StreakReward};
+pub use streak::{FinishedStreak, STREAK_MIN, StreakReward};

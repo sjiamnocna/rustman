@@ -1,42 +1,47 @@
-//! Streak feedback: the gold trail behind a long run, and the number it drops.
+//! Streak feedback: the bolt of light along a long run, and the number it drops.
 //!
-//! A finished run (`Game::finished_streaks`) becomes a set of tinted cells that
-//! fade in from the first dot to the last, plus a number on the final cell in
-//! the average colour of this level's dots with a light outline. The number is
-//! worth one point per cell and loses a point every few ticks, so the tint
-//! shortens behind it — first dot first — and leaves when the number is eaten or
-//! counts down to nothing.
+//! A finished run (`Game::finished_streaks`) plays as a bolt: it crosses the run
+//! from the first dot eaten to the last, easing in and out, and lights a cell as
+//! it arrives. On the last cell it strikes — the number lying there turns from
+//! grey into this level's dot colour and becomes a real pick-up — and then the lit
+//! trail drains back into the number and goes. The number only starts its
+//! countdown at the strike, through `Game::drop_reward`.
 
 use bevy::prelude::*;
 use bevy::sprite::Text2d;
 use bevy::text::{FontSize, FontSource};
 use bevy::time::Real;
 use rustman::dot_tokens::{resolve_dot_token, token_average_color};
-use rustman::gameplay::REWARD_DECAY_TICKS;
 use rustman::map::GameMap;
 
-use crate::components::{BoardEntity, StreakNumber, StreakTrail};
+use crate::components::{BoardEntity, StreakNumber, StreakNumberFill, StreakTrail};
 use crate::constants::REF_TILE;
 use crate::font::GameFont;
 use crate::layout::{grid_to_world, layout_scale};
 use crate::resources::{BoardAssets, BoardLayout, GameRes};
 
-/// Trail tint: a warm gold, distinct from the pellet colour but related to it.
+/// Lit tint of the bolt: a warm gold, distinct from the pellet colour but
+/// related to it.
 const TRAIL: Color = Color::srgb(1.0, 0.78, 0.12);
 const TRAIL_MAX_ALPHA: f32 = 0.45;
-const TRAIL_FADE_SECS: f32 = 0.25;
-const TRAIL_STAGGER_SECS: f32 = 0.03;
-/// How long what is left of the tint takes to go once the number is gone.
-const TRAIL_OUT_SECS: f32 = 1.5;
+/// Seconds the bolt spends on each cell of a run, and the bounds it is kept in so
+/// short and long runs both read at a glance.
+const BOLT_CELL_SECS: f32 = 0.055;
+const BOLT_MIN_SECS: f32 = 0.35;
+const BOLT_MAX_SECS: f32 = 1.0;
+/// Seconds the lit trail takes to drain into the number after the strike.
+const BOLT_DRAIN_SECS: f32 = 0.5;
 
 /// Outline of the number: dark, so it reads against the gold trail underneath.
 const OUTLINE: Color = Color::srgb(0.06, 0.05, 0.10);
+/// The number before the bolt charges it: grey, so it reads as not yet earnable.
+const INACTIVE: Color = Color::srgb(0.62, 0.62, 0.66);
 /// Pellet colour used when a level has no baked dot token.
 const PELLET: Color = Color::srgb(0.95, 0.95, 0.6);
 /// Halo drawn behind the glyph: a scaled-up copy reads as an outline.
 const OUTLINE_SCALE: f32 = 1.28;
 
-/// Turn freshly finished runs into trail cells and pick-up numbers.
+/// Turn freshly finished runs into bolts and the numbers they charge.
 pub fn spawn_streak_effects(
     mut commands: Commands,
     mut game: ResMut<GameRes>,
@@ -55,12 +60,14 @@ pub fn spawn_streak_effects(
     let scale = layout_scale(tile);
     let (w, h) = (game.0.current_map.width, game.0.current_map.height);
     let spawned_at = time.elapsed_secs();
+    let tint = dot_tint(&game.0.current_map);
 
     let trail_mesh = meshes.add(Rectangle::new(REF_TILE * 0.9, REF_TILE * 0.9));
     board_assets.meshes.push(trail_mesh.clone());
 
     for streak in streaks {
         let cells = streak.cells.len();
+        let sweep = (cells as f32 * BOLT_CELL_SECS).clamp(BOLT_MIN_SECS, BOLT_MAX_SECS);
         for (i, (x, y)) in streak.cells.iter().enumerate() {
             let pos = grid_to_world(*x, *y, w, h, tile);
             let material = materials.add(ColorMaterial::from_color(TRAIL.with_alpha(0.0)));
@@ -69,12 +76,10 @@ pub fn spawn_streak_effects(
                 BoardEntity,
                 StreakTrail {
                     spawned_at,
-                    delay: i as f32 * TRAIL_STAGGER_SECS,
-                    streak: streak.id,
-                    from_end: cells - 1 - i,
+                    index: i,
                     cells,
-                    share: 1.0,
-                    fade_out_at: None,
+                    sweep,
+                    drain: BOLT_DRAIN_SECS,
                 },
                 Mesh2d(trail_mesh.clone()),
                 MeshMaterial2d(material),
@@ -87,116 +92,158 @@ pub fn spawn_streak_effects(
         };
         let (x, y) = *streak.cells.last().expect("a finished streak has cells");
         let pos = grid_to_world(x, y, w, h, tile);
-        let label = streak.points.to_string();
-        let fill = dot_tint(&game.0.current_map);
         commands
             .spawn((
                 BoardEntity,
-                StreakNumber { x, y },
+                StreakNumber {
+                    run: streak,
+                    spawned_at,
+                    sweep,
+                    armed: false,
+                    tint,
+                },
                 Transform::from_xyz(pos.x, pos.y, 1.2).with_scale(scale),
             ))
             .with_children(|parent| {
                 parent.spawn((
-                    Text2d::new(label.clone()),
+                    Text2d::new(""),
                     number_font(font),
                     TextColor(OUTLINE),
                     Transform::from_xyz(0.0, 0.0, 0.0).with_scale(Vec3::splat(OUTLINE_SCALE)),
                 ));
                 parent.spawn((
-                    Text2d::new(label),
+                    StreakNumberFill,
+                    Text2d::new(""),
                     number_font(font),
-                    TextColor(fill),
+                    TextColor(INACTIVE),
                     Transform::from_xyz(0.0, 0.0, 0.1),
                 ));
             });
     }
 }
 
-/// Fade each trail cell in along the run, then let the trail shorten cell by
-/// cell as its number counts down, and leave when the number does.
-///
-/// The number is worth one point per cell, so every lost point takes one cell off
-/// the tail: the cell visited first goes first, and each cell spends the whole
-/// interval of its point fading out evenly. Eaten — or counted down to nothing —
-/// the number takes the rest of the tint with it.
+/// Light each cell of the run as the bolt reaches it, then drain the lit trail
+/// into the number and take the cells away.
 pub fn animate_streak_trails(
     mut commands: Commands,
-    // Real time: the virtual clock is paused in snapshot mode and would freeze
-    // the fade before anything becomes visible.
+    // Real time: the virtual clock is paused in snapshot mode and would freeze the
+    // bolt before anything becomes visible.
     time: Res<Time<Real>>,
-    game: Res<GameRes>,
     mut materials: ResMut<Assets<ColorMaterial>>,
-    mut trails: Query<(Entity, &mut StreakTrail, &MeshMaterial2d<ColorMaterial>)>,
+    trails: Query<(Entity, &StreakTrail, &MeshMaterial2d<ColorMaterial>)>,
 ) {
     let now = time.elapsed_secs();
-    for (entity, mut trail, material) in &mut trails {
-        let age = now - trail.spawned_at - trail.delay;
-        match game.0.rewards.iter().find(|r| r.id == trail.streak) {
-            // The countdown drives the tint: real time would keep shortening it
-            // during a bust pause or under the scoreboard.
-            Some(number) => trail.share = cell_share(trail.from_end, trail.cells, number.age),
-            // Eaten, or counted down to nothing: freeze the share where it
-            // stands and let what is left go out.
-            None if trail.fade_out_at.is_none() => trail.fade_out_at = Some(age.max(0.0)),
-            None => {}
-        }
-        if age < 0.0 {
-            continue;
-        }
-        let fade_in = (age / TRAIL_FADE_SECS).clamp(0.0, 1.0);
-        let fade_out = match trail.fade_out_at {
-            Some(start) => ((age - start) / TRAIL_OUT_SECS).clamp(0.0, 1.0),
-            None => 0.0,
-        };
-        if fade_out >= 1.0 {
+    for (entity, trail, material) in &trails {
+        let age = now - trail.spawned_at;
+        if age >= trail.sweep + trail.drain {
             commands.entity(entity).despawn();
             materials.remove(&material.0);
             continue;
         }
+        let alpha = TRAIL_MAX_ALPHA * lit_share(trail, age) * drain_share(trail, age);
         if let Some(mut material) = materials.get_mut(&material.0) {
-            let alpha = TRAIL_MAX_ALPHA * fade_in * trail.share * (1.0 - fade_out);
             material.color = TRAIL.with_alpha(alpha);
         }
     }
 }
 
-/// How much of a cell's tint is still owed: the cells nearest the number go last,
-/// so a cell `from_end` places back is gone once the number is worth that many
-/// points, and fades evenly across the point it loses on the way out.
-fn cell_share(from_end: usize, cells: usize, age_ticks: u32) -> f32 {
-    let worth = cells as f32 - age_ticks as f32 / REWARD_DECAY_TICKS as f32;
-    (worth - from_end as f32).clamp(0.0, 1.0)
-}
-
-/// Follow the lying numbers: the label tracks the points they are still worth,
-/// and a number the player ate — or one that counted down to nothing — goes away.
+/// Charge the number with the bolt, then follow it once it is on the board.
+///
+/// Before the strike the glyph is grey and shows the cells the bolt has lit so
+/// far; the strike itself drops the reward (starting its countdown) and paints the
+/// glyph. After that the glyph tracks what the number is still worth, and a number
+/// the player took — or one that counted down to nothing — takes the glyph away.
 pub fn sync_streak_numbers(
     mut commands: Commands,
-    game: Res<GameRes>,
-    numbers: Query<(Entity, &StreakNumber)>,
+    time: Res<Time<Real>>,
+    mut game: ResMut<GameRes>,
+    mut numbers: Query<(Entity, &mut StreakNumber)>,
     children: Query<&Children>,
     mut labels: Query<&mut Text2d>,
+    mut fills: Query<&mut TextColor, With<StreakNumberFill>>,
 ) {
-    for (entity, number) in &numbers {
-        let Some(reward) = game
-            .0
-            .rewards
-            .iter()
-            .find(|r| r.x == number.x && r.y == number.y)
-        else {
-            commands.entity(entity).despawn();
-            continue;
-        };
-        let label = reward.points.to_string();
-        let Ok(kids) = children.get(entity) else {
-            continue;
-        };
-        for child in kids.iter() {
-            if let Ok(mut text) = labels.get_mut(child)
-                && text.0 != label
-            {
-                text.0 = label.clone();
+    let now = time.elapsed_secs();
+    for (entity, mut number) in &mut numbers {
+        if !number.armed {
+            let cells = number.run.cells.len();
+            let swept = swept_cells(cells, now - number.spawned_at, number.sweep);
+            if swept < cells as f32 {
+                relabel(&children, &mut labels, entity, charge_label(swept));
+                continue;
             }
+            // The bolt landed: the number is real from here on, and its countdown
+            // starts now rather than when the run ended.
+            game.0.drop_reward(&number.run);
+            number.armed = true;
+            if let Ok(kids) = children.get(entity) {
+                for child in kids.iter() {
+                    if let Ok(mut color) = fills.get_mut(child) {
+                        color.0 = number.tint;
+                    }
+                }
+            }
+            relabel(
+                &children,
+                &mut labels,
+                entity,
+                number.run.points.to_string(),
+            );
+            continue;
+        }
+        match game.0.rewards.iter().find(|r| r.id == number.run.id) {
+            Some(reward) => relabel(&children, &mut labels, entity, reward.points.to_string()),
+            None => commands.entity(entity).despawn(),
+        }
+    }
+}
+
+/// How much of this cell the bolt has lit: `0` ahead of the front, `1` behind it,
+/// and the cell the front is crossing ramps between the two.
+fn lit_share(trail: &StreakTrail, age: f32) -> f32 {
+    let swept = swept_cells(trail.cells, age, trail.sweep);
+    (swept - trail.index as f32).clamp(0.0, 1.0)
+}
+
+/// How far the bolt has crossed the run, in cells, `age` seconds in.
+fn swept_cells(cells: usize, age: f32, sweep: f32) -> f32 {
+    cells as f32 * ease_in_out((age / sweep).clamp(0.0, 1.0))
+}
+
+/// How much of this cell's light is left while the trail drains into the number:
+/// the first dot eaten goes first, the cell under the number last.
+fn drain_share(trail: &StreakTrail, age: f32) -> f32 {
+    let cells = trail.cells as f32;
+    let drained = ((age - trail.sweep) / trail.drain).clamp(0.0, 1.0) * cells;
+    ((trail.index as f32 + 1.0) - drained).clamp(0.0, 1.0)
+}
+
+/// Smoothstep: the bolt starts gently, races through the middle of the run and
+/// lands gently, so the cells light up at an easing pace instead of a metronome.
+fn ease_in_out(p: f32) -> f32 {
+    p * p * (3.0 - 2.0 * p)
+}
+
+/// The value a charging number shows: the cells the bolt has touched, from one to
+/// the run's full length — never past it.
+fn charge_label(front: f32) -> String {
+    (front.ceil().max(0.0) as i32).to_string()
+}
+
+/// Write `label` into every glyph child of the number (the outline and the fill).
+fn relabel(
+    children: &Query<&Children>,
+    labels: &mut Query<&mut Text2d>,
+    number: Entity,
+    label: String,
+) {
+    let Ok(kids) = children.get(number) else {
+        return;
+    };
+    for child in kids.iter() {
+        if let Ok(mut text) = labels.get_mut(child)
+            && text.0 != label
+        {
+            text.0.clone_from(&label);
         }
     }
 }
@@ -219,52 +266,45 @@ fn dot_tint(map: &GameMap) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustman::gameplay::{Game, StreakReward};
+    use rustman::gameplay::{FinishedStreak, Game};
     use rustman::map::load_baked_maps;
     use std::time::Duration;
 
     const STREAK: u32 = 4;
-    /// A run long enough to disagree with itself: seven cells, seven points.
-    const CELLS: usize = 7;
+    /// A run of eight dots, sweeping for the whole [`SWEEP`].
+    const CELLS: usize = 8;
+    const SWEEP: f32 = 0.8;
+    /// The colour the number takes at the strike; nothing like the grey it starts in.
+    const TINT: Color = Color::srgb(0.0, 1.0, 0.0);
 
-    struct TrailApp {
+    struct Stage {
         app: App,
-        /// One cell per index back from the number, each with its own material.
+        /// One trail cell per position in the run, with its own material.
         cells: Vec<(Entity, Handle<ColorMaterial>)>,
+        number: Entity,
+        fill: Entity,
     }
 
-    /// A headless app with a full [`CELLS`]-cell trail of streak [`STREAK`], plus
-    /// the number it belongs to when `number_lies` is set.
-    fn trail_app(number_lies: bool) -> TrailApp {
+    fn stage() -> Stage {
         let mut app = App::new();
-        let mut game = Game::new(load_baked_maps().unwrap(), false).unwrap();
-        if number_lies {
-            game.rewards.push(StreakReward {
-                x: 1,
-                y: 1,
-                points: CELLS as i32,
-                age: 0,
-                id: STREAK,
-            });
-        }
-        app.insert_resource(GameRes(game));
+        app.insert_resource(GameRes(
+            Game::new(load_baked_maps().unwrap(), false).unwrap(),
+        ));
         app.insert_resource(Time::<Real>::default());
         let mut materials = Assets::<ColorMaterial>::default();
-        app.add_systems(Update, animate_streak_trails);
+        app.add_systems(Update, (animate_streak_trails, sync_streak_numbers));
         let mut cells = Vec::new();
-        for from_end in 0..CELLS {
+        for index in 0..CELLS {
             let material = materials.add(ColorMaterial::from_color(TRAIL.with_alpha(0.0)));
             let cell = app
                 .world_mut()
                 .spawn((
                     StreakTrail {
                         spawned_at: 0.0,
-                        delay: 0.0,
-                        streak: STREAK,
-                        from_end,
+                        index,
                         cells: CELLS,
-                        share: 1.0,
-                        fade_out_at: None,
+                        sweep: SWEEP,
+                        drain: BOLT_DRAIN_SECS,
                     },
                     MeshMaterial2d(material.clone()),
                 ))
@@ -272,125 +312,194 @@ mod tests {
             cells.push((cell, material));
         }
         app.insert_resource(materials);
-        TrailApp { app, cells }
+
+        let run = FinishedStreak {
+            cells: (0..CELLS).map(|i| (i as i32, 0)).collect(),
+            points: CELLS as i32,
+            id: STREAK,
+        };
+        let mut fill = Entity::PLACEHOLDER;
+        let number = app
+            .world_mut()
+            .spawn((
+                StreakNumber {
+                    run,
+                    spawned_at: 0.0,
+                    sweep: SWEEP,
+                    armed: false,
+                    tint: TINT,
+                },
+                Transform::default(),
+            ))
+            .with_children(|parent| {
+                parent.spawn((Text2d::new(""), TextFont::default(), TextColor(OUTLINE)));
+                fill = parent
+                    .spawn((
+                        StreakNumberFill,
+                        Text2d::new(""),
+                        TextFont::default(),
+                        TextColor(INACTIVE),
+                    ))
+                    .id();
+            })
+            .id();
+        Stage {
+            app,
+            cells,
+            number,
+            fill,
+        }
     }
 
-    /// Run one frame with the number aged to `ticks` simulation ticks.
-    fn tick(t: &mut TrailApp, ticks: u32, secs: f32) {
-        if let Some(number) = t
+    fn advance(stage: &mut Stage, secs: f32) {
+        stage
             .app
-            .world_mut()
-            .resource_mut::<GameRes>()
-            .0
-            .rewards
-            .first_mut()
-        {
-            number.age = ticks;
-        }
-        t.app
             .world_mut()
             .resource_mut::<Time<Real>>()
             .advance_by(Duration::from_secs_f32(secs));
-        t.app.update();
+        stage.app.update();
     }
 
-    fn alive_cells(t: &TrailApp) -> usize {
-        t.cells
-            .iter()
-            .filter(|(entity, _)| t.app.world().get::<StreakTrail>(*entity).is_some())
-            .count()
+    fn cell_alive(stage: &Stage, index: usize) -> bool {
+        stage
+            .app
+            .world()
+            .get::<StreakTrail>(stage.cells[index].0)
+            .is_some()
     }
 
-    /// Tint alpha of the cell `from_end` places back from the number.
-    fn alpha(t: &TrailApp, from_end: usize) -> f32 {
-        let materials = t.app.world().resource::<Assets<ColorMaterial>>();
+    fn alpha(stage: &Stage, index: usize) -> f32 {
+        let materials = stage.app.world().resource::<Assets<ColorMaterial>>();
         materials
-            .get(&t.cells[from_end].1)
-            .expect("the live cell keeps its material")
+            .get(&stage.cells[index].1)
+            .expect("a live cell keeps its material")
             .color
             .to_srgba()
             .alpha
     }
 
-    fn full(t: &TrailApp, from_end: usize) -> bool {
-        (alpha(t, from_end) - TRAIL_MAX_ALPHA).abs() < 0.01
+    fn label(stage: &Stage) -> String {
+        stage
+            .app
+            .world()
+            .get::<Text2d>(stage.fill)
+            .expect("the glyph is still there")
+            .0
+            .clone()
+    }
+
+    fn fill_color(stage: &Stage) -> Color {
+        stage
+            .app
+            .world()
+            .get::<TextColor>(stage.fill)
+            .expect("the glyph is still there")
+            .0
+    }
+
+    fn rewards(stage: &Stage) -> Vec<rustman::gameplay::StreakReward> {
+        stage.app.world().resource::<GameRes>().0.rewards.clone()
     }
 
     #[test]
-    fn trail_is_whole_while_the_number_still_has_all_its_points() {
-        let mut t = trail_app(true);
-        tick(&mut t, 0, 2.0);
-        assert_eq!(alive_cells(&t), CELLS);
-        for from_end in 0..CELLS {
-            assert!(full(&t, from_end), "cell {from_end} should be at full tint");
+    fn the_bolt_eases_the_cells_on_in_order() {
+        let mut s = stage();
+        // A quarter into the sweep, smoothstep has covered an eighth of the run:
+        // the second cell is barely warming up where linear timing would already
+        // have finished it, and the third is untouched.
+        advance(&mut s, 0.25 * SWEEP);
+        assert!(
+            (alpha(&s, 0) - TRAIL_MAX_ALPHA).abs() < 0.01,
+            "the first cell is lit once the bolt has passed it"
+        );
+        assert!(
+            alpha(&s, 1) > 0.0 && alpha(&s, 1) < TRAIL_MAX_ALPHA * 0.5,
+            "the bolt starts gently, got {}",
+            alpha(&s, 1)
+        );
+        assert_eq!(alpha(&s, 2), 0.0, "the third cell is still dark");
+
+        // Late in the sweep it accelerates again and nearly reaches the end.
+        advance(&mut s, 0.65 * SWEEP);
+        assert!(
+            alpha(&s, CELLS - 1) > TRAIL_MAX_ALPHA * 0.6,
+            "the bolt lands gently, got {}",
+            alpha(&s, CELLS - 1)
+        );
+
+        advance(&mut s, 0.1 * SWEEP);
+        for index in 0..CELLS {
+            assert!(
+                (alpha(&s, index) - TRAIL_MAX_ALPHA).abs() < 0.01,
+                "cell {index} is fully lit at the strike"
+            );
         }
     }
 
     #[test]
-    fn trail_shortens_from_the_first_visited_cell() {
-        let mut t = trail_app(true);
-        // Two points gone: the two cells furthest from the number are dark.
-        let decay = REWARD_DECAY_TICKS;
-        tick(&mut t, 2 * decay, 2.0);
-        assert!(!full(&t, CELLS - 1), "the first dot of the run goes first");
-        assert!(!full(&t, CELLS - 2), "then the one after it");
-        assert!(
-            full(&t, CELLS - 3),
-            "the tint stops at the number's remaining worth"
+    fn the_number_charges_grey_and_turns_real_at_the_strike() {
+        let mut s = stage();
+        advance(&mut s, 0.5 * SWEEP);
+        assert_eq!(
+            label(&s),
+            "4",
+            "the glyph counts the cells the bolt has lit"
         );
-        assert!(full(&t, 0), "the cell under the number keeps its tint");
+        assert_eq!(
+            fill_color(&s),
+            INACTIVE,
+            "a charging number is grey, not gold"
+        );
+        assert!(rewards(&s).is_empty(), "nothing to eat before the strike");
+
+        advance(&mut s, 0.5 * SWEEP);
+        assert_eq!(
+            label(&s),
+            CELLS.to_string(),
+            "the glyph is worth the whole run"
+        );
+        assert_eq!(fill_color(&s), TINT, "the strike paints the number");
+        let rewards = rewards(&s);
+        assert_eq!(rewards.len(), 1, "the strike drops the pick-up");
+        assert_eq!((rewards[0].points, rewards[0].id), (CELLS as i32, STREAK));
+        assert_eq!(rewards[0].age, 0, "the countdown starts at the strike");
     }
 
     #[test]
-    fn every_cell_fades_evenly_across_the_point_it_loses() {
-        let mut t = trail_app(true);
-        let decay = REWARD_DECAY_TICKS;
-        // Land halfway through the point the second-from-last cell is losing.
-        tick(&mut t, decay + decay / 2, 2.0);
-        let mid = alpha(&t, CELLS - 2);
+    fn the_lit_trail_drains_into_the_number_and_goes() {
+        let mut s = stage();
+        advance(&mut s, SWEEP);
+        assert!(cell_alive(&s, 0), "the trail is whole at the strike");
+
+        advance(&mut s, BOLT_DRAIN_SECS / 2.0);
+        assert_eq!(alpha(&s, 0), 0.0, "the first dot eaten drains first");
         assert!(
-            (mid - TRAIL_MAX_ALPHA / 2.0).abs() < 0.02,
-            "half a point lost should mean half the tint, got {mid}"
+            (alpha(&s, CELLS - 1) - TRAIL_MAX_ALPHA).abs() < 0.01,
+            "the cell under the number holds its light longest"
         );
+
+        advance(&mut s, BOLT_DRAIN_SECS);
+        for index in 0..CELLS {
+            assert!(!cell_alive(&s, index), "the drained trail is gone");
+        }
+        assert!(label(&s) == CELLS.to_string(), "the number stays behind");
     }
 
     #[test]
-    fn eating_the_number_takes_the_whole_trail_with_it() {
-        let mut t = trail_app(true);
-        tick(&mut t, 0, 2.0);
-        assert_eq!(alive_cells(&t), CELLS);
-        t.app
+    fn a_number_taken_at_once_does_not_linger() {
+        let mut s = stage();
+        advance(&mut s, SWEEP);
+        assert_eq!(rewards(&s).len(), 1);
+        s.app
             .world_mut()
             .resource_mut::<GameRes>()
             .0
             .rewards
             .clear();
-        tick(&mut t, 0, 0.1); // notices the missing number
-        tick(&mut t, 0, TRAIL_OUT_SECS + 0.2);
-        assert_eq!(alive_cells(&t), 0, "no number, no tint to point at it");
-    }
-
-    #[test]
-    fn a_number_that_ran_out_leaves_no_tint_behind() {
-        let mut t = trail_app(false);
-        tick(&mut t, 0, 0.1); // sees that the number is already gone
-        tick(&mut t, 0, TRAIL_OUT_SECS + 0.2);
-        assert_eq!(alive_cells(&t), 0, "the trail must not outlive its number");
-    }
-
-    #[test]
-    fn the_last_point_dims_the_cell_under_the_number() {
-        let mut t = trail_app(true);
-        let decay = REWARD_DECAY_TICKS;
-        tick(&mut t, CELLS as u32 * decay - 1, 2.0); // one tick left of the number
-        let alphas: Vec<f32> = (0..CELLS).map(|i| alpha(&t, i)).collect();
+        advance(&mut s, 0.05);
         assert!(
-            alphas[1..].iter().all(|a| *a < 0.01),
-            "everything behind the number is gone by then: {alphas:?}"
-        );
-        assert!(
-            alphas[0] < TRAIL_MAX_ALPHA / 2.0,
-            "the cell under the number is on its way out: {alphas:?}"
+            s.app.world().get::<StreakNumber>(s.number).is_none(),
+            "a number the player already holds leaves the board"
         );
     }
 }

@@ -34,9 +34,10 @@ pub const WINDOW_SIZE: (u32, u32) = (1280, 960);
 /// Frames rendered before the first capture, to let pipelines and fonts settle.
 const WARMUP_FRAMES: u8 = 3;
 /// Real seconds between rebuilding a board and capturing it. Textured tiles are
-/// prepared a frame or two behind the plain sprite pipeline, and the streak
-/// trail fades in over a few tenths of a second; both must be done first.
-const SETTLE_SECS: f32 = 0.7;
+/// prepared a frame or two behind the plain sprite pipeline, and a streak's bolt
+/// needs its sweep plus its drain (up to ~1.5 s) before the number has landed and
+/// the trail is gone; both must be done first.
+const SETTLE_SECS: f32 = 1.7;
 /// Bail out instead of hanging when a screenshot never arrives.
 const MAX_WAIT_FRAMES: u32 = 600;
 
@@ -176,30 +177,35 @@ fn simulate_level(game: &mut Game) {
     game.lives = (shown_lives - lost).clamp(1, shown_lives);
 }
 
-/// Make sure the level shows the streak feature: if no number is lying around,
-/// walk a greedy dot trail, end the run so it drops, and step aside so the frame
-/// shows the number instead of the player standing on it.
+/// Make sure the level shows the streak feature: if no run is waiting for its
+/// bolt, walk a greedy dot trail and end it, so its number lands when the bolt
+/// strikes, and step aside so the frame shows the number instead of the player
+/// standing on it.
 fn ensure_streak(game: &mut Game, now: &mut Instant) {
-    if !game.rewards.is_empty() {
+    if !game.finished_streaks.is_empty() {
         return;
     }
     walk_streak(game, now);
-    if game.rewards.is_empty() {
+    if game.finished_streaks.is_empty() {
         walk_streak_alone(game, now);
     }
 
-    let Some(reward) = game.rewards.last().copied() else {
+    let Some((x, y)) = game
+        .finished_streaks
+        .last()
+        .and_then(|run| run.cells.last().copied())
+    else {
         return;
     };
-    if (reward.x, reward.y) != (game.player.x, game.player.y) {
+    if (x, y) != (game.player.x, game.player.y) {
         return;
     }
-    // The number landed under the player, who would swallow it at once; step
-    // aside so it stays on the trail for the screenshot.
+    // The number lands under the player, who would swallow it at once; step
+    // aside so it stays on the board for the screenshot.
     for dir in ALL_CARDINALS {
         let (dx, dy) = direction_delta(dir);
         let (nx, ny) = (game.player.x + dx, game.player.y + dy);
-        if !game.current_map.is_wall(nx, ny) && (nx, ny) != (reward.x, reward.y) {
+        if !game.current_map.is_wall(nx, ny) && (nx, ny) != (x, y) {
             game.player.set_direction(dir);
             step(game, now);
             return;
@@ -219,9 +225,13 @@ fn walk_streak_alone(game: &mut Game, now: &mut Instant) {
     walk_streak(game, now);
     game.disable_monsters = false;
     game.monsters = saved;
-    // A monster back on the player or on a dropped number would hide the very
-    // things the frame is meant to show.
-    let mut avoid: Vec<(i32, i32)> = game.rewards.iter().map(|r| (r.x, r.y)).collect();
+    // A monster back on the player or on a number about to land would hide the
+    // very things the frame is meant to show.
+    let mut avoid: Vec<(i32, i32)> = game
+        .finished_streaks
+        .iter()
+        .filter_map(|run| run.cells.last().copied())
+        .collect();
     avoid.push((game.player.x, game.player.y));
     for i in 0..game.monsters.len() {
         if avoid.contains(&(game.monsters[i].x, game.monsters[i].y)) {
