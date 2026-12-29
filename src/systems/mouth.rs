@@ -49,6 +49,17 @@ pub fn player_facing(game: &Game, motion: &PlayerMotion) -> Direction {
     }
 }
 
+/// Advance the chew angle by `delta` seconds and wrap it into one turn.
+///
+/// The chew only needs the elapsed time as a phase, so it must not be derived
+/// from the absolute clock: `sin(elapsed * 7 Hz)` keeps growing, and `f32`
+/// seconds stop resolving it on a long session — after ten hours one step of the
+/// clock already jumps the angle by ~10°, after a day by ~20°, and the chomp
+/// turns into visible stepping instead of a swing.
+fn advance_chew_phase(phase: f32, delta_secs: f32) -> f32 {
+    (phase + delta_secs * PACMAN_CHEW_HZ * TAU).rem_euclid(TAU)
+}
+
 pub fn update_pacman_mouth(
     time: Res<Time>,
     game: Res<GameRes>,
@@ -63,8 +74,8 @@ pub fn update_pacman_mouth(
             .is_some_and(|(x, y)| x == motion.to.0 && y == motion.to.1);
 
     let mouth_open = if chomping_dot {
-        let chew = (time.elapsed_secs() * PACMAN_CHEW_HZ * TAU).sin();
-        PACMAN_MOUTH_CENTER_RAD + PACMAN_MOUTH_SWING_RAD * chew
+        cache.chew_phase = advance_chew_phase(cache.chew_phase, time.delta_secs());
+        PACMAN_MOUTH_CENTER_RAD + PACMAN_MOUTH_SWING_RAD * cache.chew_phase.sin()
     } else {
         PACMAN_MOUTH_CLOSED_RAD
     };
@@ -81,4 +92,36 @@ pub fn update_pacman_mouth(
         cache.last_quant = Some(quant);
     }
     tf.rotation = Quat::from_rotation_z(mouth_rotation_z(player_facing(&game.0, &motion)));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One chew period brings the angle back where it started.
+    #[test]
+    fn a_chew_period_returns_the_phase() {
+        let phase = advance_chew_phase(0.0, 1.0 / PACMAN_CHEW_HZ);
+        assert!(
+            phase.min(TAU - phase) < 1e-3,
+            "expected a full turn, got {phase}"
+        );
+    }
+
+    /// The angle stays inside one turn and keeps matching an f64 clock however
+    /// long the session runs; `sin(f32 elapsed)` would drift away instead.
+    #[test]
+    fn the_phase_stays_wrapped_and_on_time_over_a_long_session() {
+        let frame = 1.0 / 60.0;
+        let frames = 600_000; // ~2.8 h of chomping
+        let mut phase = 0.0f32;
+        for i in 0..frames {
+            phase = advance_chew_phase(phase, frame);
+            assert!((0.0..TAU).contains(&phase), "escaped at frame {i}: {phase}");
+        }
+        let ideal = (frames as f64 * frame as f64 * PACMAN_CHEW_HZ as f64 * std::f64::consts::TAU)
+            .rem_euclid(std::f64::consts::TAU) as f32;
+        let drift = (phase - ideal).abs().min(TAU - (phase - ideal).abs());
+        assert!(drift < 0.05, "drifted {drift} rad over {frames} frames");
+    }
 }

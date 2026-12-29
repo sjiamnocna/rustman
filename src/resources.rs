@@ -45,6 +45,9 @@ pub struct MonsterMouthPalette {
 #[derive(Resource, Default)]
 pub struct PacmanMouthCache {
     pub last_quant: Option<i32>,
+    /// Chew angle in radians, kept inside one turn instead of being recomputed
+    /// from the absolute clock (see `update_pacman_mouth`).
+    pub chew_phase: f32,
 }
 
 #[derive(Resource, Default)]
