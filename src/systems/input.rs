@@ -67,6 +67,20 @@ fn save_score(game: &Game, flow: &mut ScoreboardFlow) {
     flow.saved = true;
 }
 
+/// Bank the run once, under the name the player last used on this device.
+///
+/// Quitting (Q) and winning both end the session without the name-entry panel,
+/// so they save here instead of losing the score.
+fn finish_run(game: &Game, flow: &mut ScoreboardFlow) {
+    if flow.saved {
+        return;
+    }
+    if flow.name_buf.is_empty() {
+        flow.name_buf = load_last_name(&last_name_path());
+    }
+    save_score(game, flow);
+}
+
 /// Open the scoreboard in "really start a new game?" mode (manual F2 during play).
 fn open_confirm_restart(flow: &mut ScoreboardFlow) {
     flow.phase = ScoreboardPhase::ConfirmRestart;
@@ -95,6 +109,7 @@ pub fn keyboard_input(
     mut game: ResMut<GameRes>,
     mut pause: ResMut<LevelPauseTicks>,
     mut flow: ResMut<ScoreboardFlow>,
+    mut exit: MessageWriter<AppExit>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<ColorMaterial>>,
@@ -244,6 +259,9 @@ pub fn keyboard_input(
             || keys.just_pressed(ArrowLeft)
             || keys.just_pressed(ArrowRight);
         if quick_restart {
+            // Winning ends the run without the name panel, so bank the score
+            // before the new session resets it.
+            finish_run(&game.0, &mut flow);
             restart_session(
                 &mut game,
                 &mut pause,
@@ -311,19 +329,132 @@ pub fn keyboard_input(
         }
     }
     if keys.just_pressed(KeyQ) {
-        game.0.game_over = true;
+        // Q quits: bank the run first, then close the app.
+        finish_run(&game.0, &mut flow);
+        exit.write(AppExit::Success);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bevy::input::keyboard::Key;
+    use rustman::scoreboard::ScoreEntry;
 
     fn flow_with(buf: &str) -> ScoreboardFlow {
         ScoreboardFlow {
             name_buf: buf.to_string(),
             ..Default::default()
         }
+    }
+
+    /// App with just enough resources to run [`keyboard_input`] headless.
+    fn input_app(score: i32, won: bool, name: &str) -> App {
+        let mut game = Game::new(rustman::map::load_baked_maps().unwrap(), true).unwrap();
+        game.score = score;
+        game.won = won;
+
+        let mut app = App::new();
+        app.insert_resource(GameRes(game))
+            .insert_resource(LevelPauseTicks::default())
+            .insert_resource(ScoreboardFlow {
+                name_buf: name.to_string(),
+                ..Default::default()
+            })
+            .insert_resource(BoardLayout { tile: 20.0 })
+            .insert_resource(PlayerMotion {
+                from: (0, 0),
+                to: (0, 0),
+                progress: 1.0,
+                pending_dot_hide: None,
+            })
+            .insert_resource(PacmanMouthCache::default())
+            .insert_resource(BoardAssets::default())
+            .insert_resource(ButtonInput::<KeyCode>::default())
+            .insert_resource(Assets::<Mesh>::default())
+            .insert_resource(Assets::<ColorMaterial>::default())
+            .insert_resource(Assets::<Image>::default())
+            .add_message::<KeyboardInput>()
+            .add_message::<AppExit>()
+            .add_systems(Update, keyboard_input);
+        app
+    }
+
+    fn press(app: &mut App, key: KeyCode) {
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(key);
+        app.world_mut()
+            .resource_mut::<Messages<KeyboardInput>>()
+            .write(KeyboardInput {
+                key_code: key,
+                logical_key: Key::Character("x".into()),
+                state: ButtonState::Pressed,
+                text: None,
+                repeat: false,
+                window: Entity::PLACEHOLDER,
+            });
+    }
+
+    fn app_exit_requested(app: &mut App) -> bool {
+        app.world_mut()
+            .resource_mut::<Messages<AppExit>>()
+            .drain()
+            .count()
+            > 0
+    }
+
+    /// Saved rows land in the executable's directory, shared by every test in this
+    /// binary, so the assertions below check the in-memory result of the save:
+    /// `record_score` always keeps the row this test just recorded.
+    fn saved_entry(app: &App, name: &str) -> Option<ScoreEntry> {
+        app.world()
+            .resource::<ScoreboardFlow>()
+            .entries
+            .iter()
+            .find(|e| e.name == name)
+            .cloned()
+    }
+
+    #[test]
+    fn quitting_with_q_banks_the_run_and_closes_the_app() {
+        let mut app = input_app(420, false, "TESTQUIT");
+        press(&mut app, KeyCode::KeyQ);
+        app.update();
+
+        assert!(app_exit_requested(&mut app), "Q must close the app");
+        assert!(
+            app.world().resource::<ScoreboardFlow>().saved,
+            "quitting must not drop the score"
+        );
+        assert_eq!(
+            saved_entry(&app, "TESTQUIT"),
+            Some(ScoreEntry {
+                name: "TESTQUIT".into(),
+                score: 420
+            }),
+            "the quitting run must reach the scoreboard"
+        );
+    }
+
+    #[test]
+    fn winning_banks_the_run_before_the_next_game_starts() {
+        let mut app = input_app(900, true, "TESTWIN");
+        press(&mut app, KeyCode::Enter);
+        app.update();
+
+        assert!(
+            !app.world().resource::<GameRes>().0.won,
+            "Enter on the win screen starts a new game"
+        );
+        assert_eq!(
+            saved_entry(&app, "TESTWIN"),
+            Some(ScoreEntry {
+                name: "TESTWIN".into(),
+                score: 900
+            }),
+            "the winning run must reach the scoreboard"
+        );
     }
 
     #[test]

@@ -101,7 +101,13 @@ fn parse_grid(grid_lines: &[String]) -> Result<ParsedGrid, String> {
                     });
                     cells[i] = Cell::Empty;
                 }
-                _ => cells[i] = Cell::Empty,
+                other => {
+                    return Err(format!(
+                        "unknown grid character {:?} at row {y}, col {x} \
+                         (use O wall, - dot, P player, M monster)",
+                        other as char
+                    ));
+                }
             }
         }
     }

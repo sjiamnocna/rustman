@@ -1,4 +1,5 @@
 use super::*;
+use crate::map::MIN_MONSTER_SPAWN_DISTANCE;
 use std::fmt::Write as _;
 
 #[test]
@@ -59,11 +60,46 @@ fn accepts_spawn_with_nearby_junction() {
     let s = "\
 name: ok
 P---------
--|--------
--|--------
--|-------M
+-O--------
+-O--------
+-O-------M
 ";
     let maps = load_maps_from_str(s).expect("should accept");
     assert_eq!(maps.len(), 1);
     assert_eq!(maps[0].monster_starts.len(), 1);
+}
+
+#[test]
+fn rejects_unknown_grid_character() {
+    // A typo for a wall must fail the build, not silently become floor.
+    let err = load_maps_from_str("name: typo\nP-X-M\n")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("unknown grid character 'X'"),
+        "unexpected error: {err}"
+    );
+}
+
+#[test]
+fn rejects_monster_standing_on_the_implicit_player_start() {
+    // No `P`: the player starts at the first walkable cell, which is the monster.
+    let err = load_maps_from_str("name: clash\nM--\n---\n")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("duplicate start position (0,0)"),
+        "unexpected error: {err}"
+    );
+}
+
+#[test]
+fn rejects_monster_started_closer_than_the_spawn_distance() {
+    let err = load_maps_from_str("name: near\nP\n-\nM\n")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains(&format!("need >= {MIN_MONSTER_SPAWN_DISTANCE}")),
+        "unexpected error: {err}"
+    );
 }

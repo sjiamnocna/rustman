@@ -2,15 +2,12 @@
 
 use std::collections::HashSet;
 
-use super::super::types::{Cell, GameMap};
+use super::super::types::{Cell, GameMap, MIN_MONSTER_SPAWN_DISTANCE};
 use super::bfs::{bfs_distances, bfs_reachable, walkable_degree};
-
-/// Player must reach a junction before any monster can force a meeting.
-const MIN_MONSTER_SPAWN_DIST: i32 = 3;
 
 pub fn validate_map(m: &GameMap) -> Result<(), String> {
     let (start_x, start_y) = resolve_player_start(m)?;
-    validate_monster_starts(m)?;
+    validate_monster_starts(m, start_x, start_y)?;
 
     let mut dot_count = 0usize;
     let (mut dot_start_x, mut dot_start_y) = (-1i32, -1i32);
@@ -79,11 +76,11 @@ fn resolve_player_start(m: &GameMap) -> Result<(i32, i32), String> {
     Err("map has no walkable cells".into())
 }
 
-fn validate_monster_starts(m: &GameMap) -> Result<(), String> {
+/// A monster start must not sit on the player start — including the implicit one
+/// that [`resolve_player_start`] picks when the map has no `P`.
+fn validate_monster_starts(m: &GameMap, start_x: i32, start_y: i32) -> Result<(), String> {
     let mut used = HashSet::new();
-    if let Some(p) = m.player_start {
-        used.insert((p.x, p.y));
-    }
+    used.insert((start_x, start_y));
     for pos in &m.monster_starts {
         if pos.x < 0 || pos.y < 0 || pos.x >= m.width as i32 || pos.y >= m.height as i32 {
             return Err(format!(
@@ -122,9 +119,9 @@ fn validate_player_can_avoid_monsters(
             continue;
         }
         nearest = nearest.min(d);
-        if d < MIN_MONSTER_SPAWN_DIST {
+        if d < MIN_MONSTER_SPAWN_DISTANCE {
             return Err(format!(
-                "map '{}': monster at ({},{}) is too close to player start (dist {d}, need >= {MIN_MONSTER_SPAWN_DIST})",
+                "map '{}': monster at ({},{}) is too close to player start (dist {d}, need >= {MIN_MONSTER_SPAWN_DISTANCE})",
                 m.name, mx, my
             ));
         }

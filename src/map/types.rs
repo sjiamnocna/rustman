@@ -31,6 +31,13 @@ pub struct StartPos {
     pub y: i32,
 }
 
+/// Minimum BFS distance a monster start must keep from the player start.
+///
+/// Shared by the map validator (which refuses such a pack at build time) and by
+/// runtime placement (which drops a random spawn closer than this), so a pack
+/// that passes the build is also acceptable to the spawner.
+pub const MIN_MONSTER_SPAWN_DISTANCE: i32 = 5;
+
 #[derive(Clone, Debug)]
 pub struct GameMap {
     pub width: usize,

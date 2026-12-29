@@ -6,14 +6,12 @@ use rand::RngExt;
 
 use crate::{
     actors::{Monster, Player},
-    map::StartPos,
+    map::{MIN_MONSTER_SPAWN_DISTANCE, StartPos},
     movement::Direction,
 };
 
 use super::distance::build_distance_map;
 use super::game::Game;
-
-const DEFAULT_MIN_MONSTER_DISTANCE: i32 = 5;
 
 impl Game {
     pub(crate) fn place_player(&mut self) {
@@ -81,7 +79,7 @@ impl Game {
         }
 
         if let Some(pos) =
-            self.random_walkable_with_min_distance(used, dist_map, DEFAULT_MIN_MONSTER_DISTANCE)
+            self.random_walkable_with_min_distance(used, dist_map, MIN_MONSTER_SPAWN_DISTANCE)
         {
             used.insert((pos.x, pos.y));
             return Some((pos.x, pos.y));
